@@ -21,7 +21,8 @@ import {
     Sprout,
     Clock,
     MapPin,
-    Leaf
+    Leaf,
+    Check
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Logo from '../components/Logo';
@@ -198,7 +199,6 @@ export default function Dashboard() {
             fetch(`${API_URL}/products`)
                 .then(res => res.json())
                 .then(data => setMyProducts(data));
-        }
 
             // Fetch current panel toggle state
             fetch(`${API_URL}/group-deals/panel-enabled`)

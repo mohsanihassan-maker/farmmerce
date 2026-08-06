@@ -413,7 +413,8 @@ export default function BuyerHome({ setActiveTab }: { setActiveTab: (tab: string
 
                 {localTab === 'promos' && (
                     <section className="space-y-6">
-                        <div className="flex items-center justify-between px-2">
+                        <FoodBundleSelector />
+                        <div className="flex items-center justify-between px-2 mt-8">
                             <h2 className="text-xl font-black text-brand-dark tracking-tight leading-none mb-1">Coupon Codes</h2>
                             <p className="text-xs text-gray-400 font-medium">Extra savings for you</p>
                         </div>
