@@ -7,6 +7,7 @@ import { useCart } from '../context/CartContext';
 import { useNotifications } from '../context/NotificationContext';
 import Logo from './Logo';
 import SeedMark from './SeedMark';
+import { ANNOUNCEMENT } from '../config';
 
 const links = [
   { label: 'Home', to: '/' },
@@ -30,8 +31,23 @@ export default function Navbar() {
   useEffect(() => { const close = (event: KeyboardEvent) => { if(event.key==='Escape') { setOpen(false);setNotificationsOpen(false); } }; window.addEventListener('keydown',close); return () => window.removeEventListener('keydown',close); },[]);
   const signOut = () => { logout(); navigate('/'); setOpen(false); };
   const installApp = async () => { if(!install) return; await install.prompt(); const result = await install.userChoice; if(result.outcome==='accepted') setInstall(null); };
-  return <header className="brand-header" id="top">
-    <div className="brand-announcement"><span><SeedMark/> A fresh perspective on agricultural commerce</span><span className="brand-launch"><i/> Preparing for launch</span></div>
+  const isExternalAnnouncement = /^https?:\/\//i.test(ANNOUNCEMENT.link);
+  const announcementContent = <>
+    <span><SeedMark/> {ANNOUNCEMENT.text}{ANNOUNCEMENT.link && <ArrowUpRight size={12} aria-hidden="true"/>}</span>
+    {ANNOUNCEMENT.badge && <span className="brand-launch"><i/> {ANNOUNCEMENT.badge}</span>}
+  </>;
+  return <header className={`brand-header${ANNOUNCEMENT.enabled ? '' : ' brand-header--no-announcement'}`} id="top">
+    {ANNOUNCEMENT.enabled && (
+      ANNOUNCEMENT.link ? (
+        isExternalAnnouncement ? (
+          <a className="brand-announcement brand-announcement-link" href={ANNOUNCEMENT.link} target="_blank" rel="noopener noreferrer">{announcementContent}</a>
+        ) : (
+          <Link className="brand-announcement brand-announcement-link" to={ANNOUNCEMENT.link}>{announcementContent}</Link>
+        )
+      ) : (
+        <div className="brand-announcement">{announcementContent}</div>
+      )
+    )}
     <nav className="brand-nav" aria-label="Primary navigation">
       <Link to="/" className="brand-logo-link" aria-label="Farmmerce"><Logo variant="dark" className="brand-nav-logo"/></Link>
       <div className="brand-nav-links">{links.map(link=><Link key={link.to} to={link.to} aria-current={location.pathname+location.hash===link.to?'page':undefined}>{link.label}</Link>)}</div>

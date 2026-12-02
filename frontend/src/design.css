@@ -33,7 +33,11 @@ html { scroll-padding-top: 140px; }
 .brand-section-heading > p { color: var(--muted); font-size: 13px; line-height: 1.9; max-width: 320px; }
 /* Navigation */
 .brand-header { position: sticky; top: -32px; z-index: 50; background: rgba(249,248,242,.97); backdrop-filter: blur(20px); }
-.brand-announcement { height: 32px; padding: 0 4vw; background: var(--ink); color: #e9efde; display: flex; justify-content: space-between; align-items: center; font-size: 10px; }
+.brand-header--no-announcement { top: 0 !important; }
+.brand-announcement { height: 32px; padding: 0 4vw; background: var(--ink); color: #e9efde; display: flex; justify-content: space-between; align-items: center; font-size: 10px; gap: 16px; }
+.brand-announcement-link { text-decoration: none; transition: opacity .15s ease; }
+.brand-announcement-link:hover { opacity: .92; }
+.brand-announcement-link:hover > span:first-child { text-decoration: underline; text-underline-offset: 3px; }
 .brand-announcement > span { display: inline-flex; gap: 10px; align-items: center; }
 .brand-announcement svg { width: 10px; height: 14px; }
 .brand-launch { color: #d8efa0; }
