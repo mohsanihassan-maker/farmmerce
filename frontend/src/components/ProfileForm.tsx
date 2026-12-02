@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { API_URL } from '../config';
+import { api } from '../api';
 import { User, Mail, Phone, MapPin, Save, Sprout, ArrowRight, Info } from 'lucide-react';
 import { motion } from 'framer-motion';
 import FarmerApplicationModal from './FarmerApplicationModal';
 
 export default function ProfileForm() {
-    const { user } = useAuth();
+    const { user, token, login } = useAuth();
+    const [profileReady, setProfileReady] = useState(false);
+    const [profileRevision, setProfileRevision] = useState(0);
     const [formData, setFormData] = useState({
         name: '',
         email: '',
@@ -24,8 +26,8 @@ export default function ProfileForm() {
     useEffect(() => {
         if (user) {
             // Fetch latest user data
-            fetch(`${API_URL}/users/${user.id}`)
-                .then(res => res.json())
+            api.get(`/users/${user.id}`)
+                .then(async res => { const body = await res.json(); if (!res.ok) throw new Error(body.error || 'Profile could not be loaded.'); return body; })
                 .then(data => {
                     setFormData({
                         name: data.name || '',
@@ -37,21 +39,20 @@ export default function ProfileForm() {
                         bio: data.profile?.bio || ''
                     });
                     setAppStatus(data.profile?.applicationStatus || 'NONE');
+                    setProfileReady(true);
                 })
-                .catch(err => console.error(err));
+                .catch(err => setMessage(err.message));
         }
-    }, [user]);
+    }, [user?.id, profileRevision]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!profileReady) return;
         setLoading(true);
         setMessage('');
 
         try {
-            const response = await fetch(`${API_URL}/users/${user?.id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
+            const response = await api.put(`/users/${user?.id}`, {
                     name: formData.name,
                     phone: formData.phone,
                     address: formData.address,
@@ -62,12 +63,11 @@ export default function ProfileForm() {
                             bio: formData.bio
                         }
                     })
-                })
             });
 
             if (response.ok) {
                 setMessage('Profile updated successfully!');
-                // Optional: Update AuthContext user if needed, but for now just local state
+                if (user && token) login({ ...user, name: formData.name }, token);
             } else {
                 setMessage('Failed to update profile.');
             }
@@ -81,85 +81,93 @@ export default function ProfileForm() {
 
     return (
         <div className="max-w-3xl mx-auto">
-            <div className="bg-white shadow-sm border border-gray-100 rounded-[2.5rem] overflow-hidden">
-                <div className="px-8 py-10 bg-brand-dark relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -mr-32 -mt-32" />
-                    <div className="relative z-10 flex items-center gap-6">
-                        <div className="w-24 h-24 bg-white/10 rounded-[2rem] border border-white/20 flex items-center justify-center text-4xl text-white shadow-2xl">
-                            {formData.name ? formData.name[0].toUpperCase() : '👤'}
+            <div className="bg-white shadow-sm border border-brand-dark/10 rounded-3xl overflow-hidden">
+                <div className="px-6 sm:px-8 py-8 bg-brand-dark relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-64 h-64 bg-brand-light/10 rounded-full blur-3xl -mr-24 -mt-24 pointer-events-none" />
+                    <div className="relative z-10 flex items-center gap-5">
+                        <div className="w-16 h-16 sm:w-20 sm:h-20 bg-brand-light text-brand-dark rounded-2xl flex items-center justify-center text-2xl sm:text-3xl font-display font-black shadow-lg shrink-0">
+                            {formData.name ? formData.name[0].toUpperCase() : 'U'}
                         </div>
                         <div>
-                            <h2 className="text-3xl font-black text-white tracking-tight">Account Settings</h2>
-                            <p className="text-white/60 font-medium mt-1">Manage your identity and farm profile</p>
+                            <span className="inline-block px-2.5 py-0.5 rounded-full bg-white/10 text-brand-light text-[10px] font-bold uppercase tracking-widest mb-1.5">
+                                {user?.role || 'Account'} Profile
+                            </span>
+                            <h2 className="text-2xl sm:text-3xl font-display font-black text-white tracking-tight">Account Settings</h2>
+                            <p className="text-white/65 text-xs sm:text-sm font-medium mt-0.5">Manage your contact details, delivery address, and seller profile</p>
                         </div>
                     </div>
                 </div>
 
-                <div className="p-8 sm:p-10">
+                <div className="p-6 sm:p-8">
                     {message && (
                         <motion.div
-                            initial={{ opacity: 0, y: -20 }}
+                            initial={{ opacity: 0, y: -10 }}
                             animate={{ opacity: 1, y: 0 }}
-                            className={`mb-8 p-4 rounded-2xl flex items-center gap-3 font-black uppercase tracking-widest text-[10px] border ${message.includes('success') ? 'bg-brand-light/20 text-brand-dark border-brand-light/30' : 'bg-brand-red/10 text-brand-red border-brand-red/20'}`}
+                            className={`mb-6 p-4 rounded-2xl flex items-center gap-3 font-bold text-xs border ${
+                                message.includes('success')
+                                    ? 'bg-brand-light/30 text-brand-dark border-brand-dark/15'
+                                    : 'bg-brand-mars/10 text-brand-mars border-brand-mars/20'
+                            }`}
                         >
-                            <div className={`w-2 h-2 rounded-full ${message.includes('success') ? 'bg-brand-dark' : 'bg-brand-red'} animate-pulse`} />
+                            <div className={`w-2 h-2 rounded-full ${message.includes('success') ? 'bg-brand-green' : 'bg-brand-mars'}`} />
                             {message}
                         </motion.div>
                     )}
 
-                    <form onSubmit={handleSubmit} className="space-y-8">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-brand-dark/40 uppercase tracking-widest pl-1">Full Name</label>
+                    {!profileReady && <div className="mb-5"><p role="status">{message ? 'Your profile is unavailable.' : 'Loading your profile…'}</p>{message && <button type="button" className="ws-secondary mt-3" onClick={() => {setMessage('');setProfileRevision(value => value+1);}}>Retry</button>}</div>}
+                    <form onSubmit={handleSubmit} className="space-y-6"><fieldset disabled={!profileReady || loading} className="space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div className="space-y-1.5">
+                                <label className="text-[11px] font-bold text-brand-dark/60 uppercase tracking-wider">Full Name</label>
                                 <div className="relative group">
-                                    <User className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-brand-dark transition-colors" size={18} />
+                                    <User className="absolute left-4 top-1/2 -translate-y-1/2 text-brand-dark/35 group-focus-within:text-brand-dark transition-colors" size={17} />
                                     <input
                                         type="text"
                                         value={formData.name}
                                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                        className="w-full pl-12 pr-6 py-4 bg-gray-50 border-2 border-transparent focus:border-brand-light focus:bg-white rounded-2xl font-bold transition-all outline-none"
+                                        className="w-full pl-11 pr-4 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 focus:border-brand-dark focus:bg-white rounded-xl text-sm font-semibold text-brand-dark transition-all outline-none"
                                         placeholder="Full Name"
                                     />
                                 </div>
                             </div>
 
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-brand-dark/40 uppercase tracking-widest pl-1">Email Address</label>
+                            <div className="space-y-1.5">
+                                <label className="text-[11px] font-bold text-brand-dark/60 uppercase tracking-wider">Email Address</label>
                                 <div className="relative">
-                                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300" size={18} />
+                                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-brand-dark/30" size={17} />
                                     <input
                                         type="email"
                                         value={formData.email}
                                         disabled
-                                        className="w-full pl-12 pr-6 py-4 bg-gray-100/50 border-2 border-transparent rounded-2xl font-bold text-gray-400 cursor-not-allowed"
+                                        className="w-full pl-11 pr-4 py-3.5 bg-gray-100 border border-brand-dark/8 rounded-xl text-sm font-semibold text-brand-dark/45 cursor-not-allowed"
                                     />
                                 </div>
                             </div>
                         </div>
 
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-brand-dark/40 uppercase tracking-widest pl-1">Phone Number</label>
+                        <div className="space-y-1.5">
+                            <label className="text-[11px] font-bold text-brand-dark/60 uppercase tracking-wider">Phone Number</label>
                             <div className="relative group">
-                                <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-brand-dark transition-colors" size={18} />
+                                <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-brand-dark/35 group-focus-within:text-brand-dark transition-colors" size={17} />
                                 <input
                                     type="tel"
                                     value={formData.phone}
                                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                                    className="w-full pl-12 pr-6 py-4 bg-gray-50 border-2 border-transparent focus:border-brand-light focus:bg-white rounded-2xl font-bold transition-all outline-none"
+                                    className="w-full pl-11 pr-4 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 focus:border-brand-dark focus:bg-white rounded-xl text-sm font-semibold text-brand-dark transition-all outline-none"
                                     placeholder="+234..."
                                 />
                             </div>
                         </div>
 
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-brand-dark/40 uppercase tracking-widest pl-1">Shipping Address</label>
+                        <div className="space-y-1.5">
+                            <label className="text-[11px] font-bold text-brand-dark/60 uppercase tracking-wider">Shipping Address</label>
                             <div className="relative group">
-                                <MapPin className="absolute left-4 top-5 text-gray-400 group-focus-within:text-brand-dark transition-colors" size={18} />
+                                <MapPin className="absolute left-4 top-4 text-brand-dark/35 group-focus-within:text-brand-dark transition-colors" size={17} />
                                 <textarea
                                     value={formData.address}
                                     onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                                     rows={3}
-                                    className="w-full pl-12 pr-6 py-4 bg-gray-50 border-2 border-transparent focus:border-brand-light focus:bg-white rounded-2xl font-bold transition-all outline-none resize-none"
+                                    className="w-full pl-11 pr-4 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 focus:border-brand-dark focus:bg-white rounded-xl text-sm font-semibold text-brand-dark transition-all outline-none resize-none"
                                     placeholder="Enter your street address..."
                                 />
                             </div>
@@ -169,41 +177,41 @@ export default function ProfileForm() {
                             <motion.div
                                 initial={{ opacity: 0, height: 0 }}
                                 animate={{ opacity: 1, height: 'auto' }}
-                                className="pt-8 border-t border-gray-100 space-y-6"
+                                className="pt-6 border-t border-brand-dark/10 space-y-5"
                             >
-                                <h3 className="text-xs font-black text-brand-dark uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
-                                    <div className="w-1.5 h-1.5 bg-brand-light rounded-full" />
-                                    Farmer Identity
+                                <h3 className="text-xs font-black text-brand-dark uppercase tracking-widest flex items-center gap-2">
+                                    <span className="w-2 h-2 bg-brand-green rounded-full" />
+                                    Farmer Storefront Identity
                                 </h3>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    <div className="space-y-2">
-                                        <label className="text-[10px] font-black text-brand-dark/40 uppercase tracking-widest pl-1">Farm Name</label>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    <div className="space-y-1.5">
+                                        <label className="text-[11px] font-bold text-brand-dark/60 uppercase tracking-wider">Farm Name</label>
                                         <input
                                             type="text"
                                             value={formData.farmName}
                                             onChange={(e) => setFormData({ ...formData, farmName: e.target.value })}
-                                            className="w-full px-6 py-4 bg-gray-50 border-2 border-transparent focus:border-brand-light rounded-2xl font-bold transition-all outline-none"
+                                            className="w-full px-4 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 focus:border-brand-dark focus:bg-white rounded-xl text-sm font-semibold text-brand-dark transition-all outline-none"
                                             placeholder="Farm Name"
                                         />
                                     </div>
-                                    <div className="space-y-2">
-                                        <label className="text-[10px] font-black text-brand-dark/40 uppercase tracking-widest pl-1">Farm Location</label>
+                                    <div className="space-y-1.5">
+                                        <label className="text-[11px] font-bold text-brand-dark/60 uppercase tracking-wider">Farm Location</label>
                                         <input
                                             type="text"
                                             value={formData.location}
                                             onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                                            className="w-full px-6 py-4 bg-gray-50 border-2 border-transparent focus:border-brand-light rounded-2xl font-bold transition-all outline-none"
+                                            className="w-full px-4 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 focus:border-brand-dark focus:bg-white rounded-xl text-sm font-semibold text-brand-dark transition-all outline-none"
                                             placeholder="City, State"
                                         />
                                     </div>
                                 </div>
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-brand-dark/40 uppercase tracking-widest pl-1">Farm Story (Bio)</label>
+                                <div className="space-y-1.5">
+                                    <label className="text-[11px] font-bold text-brand-dark/60 uppercase tracking-wider">Farm Story (Bio)</label>
                                     <textarea
                                         value={formData.bio}
                                         onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
                                         rows={4}
-                                        className="w-full px-6 py-4 bg-gray-50 border-2 border-transparent focus:border-brand-light rounded-2xl font-bold transition-all outline-none resize-none"
+                                        className="w-full px-4 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 focus:border-brand-dark focus:bg-white rounded-xl text-sm font-semibold text-brand-dark transition-all outline-none resize-none"
                                         placeholder="Tell buyers about your farming story..."
                                     />
                                 </div>
@@ -211,58 +219,51 @@ export default function ProfileForm() {
                         )}
 
                         {user?.role === 'BUYER' && appStatus === 'NONE' && (
-                            <motion.div
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                className="mt-8 p-8 bg-brand-light/20 rounded-[2rem] border-2 border-dashed border-brand-light/30 relative overflow-hidden group"
-                            >
-                                <div className="absolute -top-10 -right-10 w-40 h-40 bg-brand-light/20 rounded-full blur-2xl group-hover:scale-110 transition-transform" />
-                                <div className="relative z-10 flex flex-col sm:flex-row items-center gap-6">
-                                    <div className="w-16 h-16 bg-white rounded-2xl shadow-xl flex items-center justify-center text-brand-dark">
-                                        <Sprout size={32} />
-                                    </div>
-                                    <div className="flex-1 text-center sm:text-left">
-                                        <h4 className="text-xl font-black text-brand-dark tracking-tight">Ready to sell your harvest?</h4>
-                                        <p className="text-sm font-medium text-brand-dark/60 mt-1 italic">Apply to become a verified Farmmerce partner</p>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowFarmerModal(true)}
-                                        className="px-6 py-3 bg-brand-dark text-white rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-black transition-all flex items-center gap-2 shadow-lg"
-                                    >
-                                        Apply Now <ArrowRight size={14} />
-                                    </button>
+                            <div className="mt-6 p-6 bg-[#F3F6F3] rounded-2xl border border-brand-dark/12 flex flex-col sm:flex-row items-center gap-5">
+                                <div className="w-14 h-14 bg-brand-dark rounded-2xl flex items-center justify-center text-brand-light shrink-0">
+                                    <Sprout size={26} />
                                 </div>
-                            </motion.div>
+                                <div className="flex-1 text-center sm:text-left">
+                                    <h4 className="text-base font-display font-black text-brand-dark">Ready to sell your harvest on Farmmerce?</h4>
+                                    <p className="text-xs font-medium text-brand-dark/65 mt-0.5">Apply to become a verified partner supplier and list directly to buyers.</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowFarmerModal(true)}
+                                    className="px-5 py-3 bg-brand-dark text-brand-light rounded-xl font-bold text-xs hover:bg-brand-green hover:text-white transition-all flex items-center gap-2 shrink-0 shadow-sm"
+                                >
+                                    Apply Now <ArrowRight size={14} />
+                                </button>
+                            </div>
                         )}
 
                         {appStatus === 'PENDING_FARMER' && (
-                            <div className="mt-8 p-6 bg-indigo-50 rounded-[2rem] border border-indigo-100 flex items-center gap-4">
-                                <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center text-indigo-600 shadow-sm animate-pulse">
-                                    <Info size={20} />
+                            <div className="mt-6 p-5 bg-brand-yellow/20 rounded-2xl border border-brand-yellow/40 flex items-center gap-4">
+                                <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center text-brand-dark shadow-sm shrink-0">
+                                    <Info size={18} />
                                 </div>
                                 <div>
-                                    <p className="text-sm font-black text-indigo-900">Application Under Review</p>
-                                    <p className="text-xs font-medium text-indigo-700/60">Our team is vetting your details. We'll notify you soon!</p>
+                                    <p className="text-sm font-bold text-brand-dark">Supplier Application Under Review</p>
+                                    <p className="text-xs font-medium text-brand-dark/65">Our team is reviewing your farm details. We will update your status shortly.</p>
                                 </div>
                             </div>
                         )}
 
-                        <div className="pt-4">
+                        <div className="pt-2">
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className="w-full py-5 bg-brand-dark text-white rounded-[1.5rem] font-black tracking-widest uppercase text-sm hover:bg-black transition-all shadow-xl shadow-brand-dark/10 flex items-center justify-center gap-3 disabled:opacity-50 active:scale-[0.98]"
+                                className="w-full py-4 bg-brand-dark text-brand-light rounded-xl font-bold text-sm hover:bg-brand-green hover:text-white transition-all shadow-md flex items-center justify-center gap-2.5 disabled:opacity-50"
                             >
-                                <Save size={18} className="text-brand-light" />
+                                <Save size={17} />
                                 {loading ? 'Saving Changes...' : 'Save Profile Settings'}
                             </button>
                         </div>
-                    </form>
+                    </fieldset></form>
                 </div>
             </div>
 
-            <FarmerApplicationModal 
+            <FarmerApplicationModal
                 isOpen={showFarmerModal}
                 onClose={() => setShowFarmerModal(false)}
                 userId={user?.id || 0}

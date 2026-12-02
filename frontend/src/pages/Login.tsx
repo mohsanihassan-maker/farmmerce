@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Lock, Mail, ArrowRight, Eye, EyeOff, Leaf, Sprout } from 'lucide-react';
+import { Lock, Mail, ArrowRight, Eye, EyeOff, Leaf, Sprout, ArrowLeft } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { API_URL } from '../config';
 import { supabase } from '../supabase';
+import Logo from '../components/Logo';
 
 export default function Login() {
     const [email, setEmail] = useState('');
@@ -24,26 +25,25 @@ export default function Login() {
             const { data: authData, error: authError } = await supabase.auth.signInWithPassword({ email, password });
             if (authError) throw authError;
 
-            let userData = { id: 0, email, name: email.split('@')[0], role: 'BUYER' };
-            try {
-                const response = await fetch(`${API_URL}/auth/login`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${authData.session.access_token}`
-                    },
-                    body: JSON.stringify({ email, password })
-                });
-                if (response.ok) {
-                    const data = await response.json();
-                    userData = data.user;
-                }
-            } catch (backendErr) {
-                console.warn('Backend sync skipped:', backendErr);
+            const response = await fetch(`${API_URL}/auth/login`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${authData.session.access_token}`,
+                },
+                body: JSON.stringify({ email, password }),
+            });
+            if (!response.ok) {
+                const errBody = await response.json().catch(() => ({}));
+                throw new Error(errBody.error || 'Unable to load your Farmmerce profile. Please try again.');
+            }
+            const data = await response.json();
+            if (!data.user?.id) {
+                throw new Error('Account profile could not be synchronized.');
             }
 
-            login(userData, authData.session.access_token);
-            navigate('/dashboard');
+            login(data.user, data.token || authData.session.access_token);
+            navigate(data.user.role === 'ADMIN' ? '/admin' : '/dashboard');
         } catch (err: any) {
             let errorMessage = err.message || 'Login failed. Please check your credentials.';
             if (errorMessage === 'Failed to fetch') {
@@ -58,180 +58,210 @@ export default function Login() {
     };
 
     return (
-        <div className="min-h-screen bg-[#FAF8F5] flex font-sans overflow-hidden">
-            {/* Left Panel — Decorative */}
+        <div className="brand-account-page min-h-screen bg-[#FAF8F5] flex font-sans overflow-hidden">
+            {/* Left Panel — Brand & Value Proposition */}
             <motion.div
-                initial={{ x: -60, opacity: 0 }}
+                initial={{ x: -30, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
-                transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-                className="hidden lg:flex lg:w-[45%] bg-brand-dark flex-col justify-between p-12 relative overflow-hidden"
+                transition={{ duration: 0.5 }}
+                className="brand-account-story hidden lg:flex lg:w-[46%] bg-brand-dark flex-col justify-between p-12 relative overflow-hidden"
             >
-                {/* Background blobs */}
-                <div className="absolute top-0 left-0 w-80 h-80 bg-brand-light/10 rounded-full -translate-x-1/2 -translate-y-1/2 blur-3xl" />
-                <div className="absolute bottom-0 right-0 w-96 h-96 bg-brand-mars/10 rounded-full translate-x-1/3 translate-y-1/3 blur-3xl" />
+                <div className="absolute inset-0 opacity-[0.05] pointer-events-none">
+                    <div aria-hidden="true" className="brand-seed-pattern" />
+                </div>
+                <div className="absolute top-0 left-0 w-80 h-80 bg-brand-light/10 rounded-full -translate-x-1/2 -translate-y-1/2 blur-3xl pointer-events-none" />
+                <div className="absolute bottom-0 right-0 w-96 h-96 bg-brand-green/15 rounded-full translate-x-1/3 translate-y-1/3 blur-3xl pointer-events-none" />
 
-                <Link to="/" className="relative z-10">
-                    <img src="/farmmerce-20.png" alt="Farmmerce" className="h-10 w-auto object-contain" />
-                </Link>
-
-                <div className="relative z-10 space-y-8">
-                    <motion.div
-                        initial={{ opacity: 0, y: 30 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.3, duration: 0.7 }}
+                <div className="relative z-10 flex items-center justify-between">
+                    <Link to="/" className="inline-flex items-center gap-2">
+                        <Logo variant="light" className="h-9 w-44" />
+                    </Link>
+                    <Link
+                        to="/market"
+                        className="text-xs font-bold text-white/70 hover:text-brand-light transition-colors inline-flex items-center gap-1"
                     >
-                        <p className="text-brand-light/60 text-xs font-black uppercase tracking-[0.3em] mb-4">Fresh from the farm</p>
-                        <h1 className="text-5xl font-black text-white tracking-tighter leading-[0.95] mb-6">
-                            Farm Prices.<br />
-                            <span className="text-brand-light">Guaranteed.</span>
-                        </h1>
-                        <p className="text-gray-400 text-base font-medium leading-relaxed max-w-sm">
-                            Connect directly with local farmers. Zero middlemen, fresher produce, better prices.
-                        </p>
-                    </motion.div>
-
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.5, duration: 0.6 }}
-                        className="space-y-3"
-                    >
-                        {[
-                            { icon: Leaf, text: '100% verified local farms' },
-                            { icon: Sprout, text: 'Harvested within 48 hours' },
-                        ].map(({ icon: Icon, text }) => (
-                            <div key={text} className="flex items-center gap-3">
-                                <div className="w-8 h-8 bg-brand-light/15 rounded-xl flex items-center justify-center">
-                                    <Icon size={14} className="text-brand-light" />
-                                </div>
-                                <p className="text-sm text-gray-400 font-medium">{text}</p>
-                            </div>
-                        ))}
-                    </motion.div>
+                        <span>Browse Market</span>
+                        <ArrowRight size={13} />
+                    </Link>
                 </div>
 
-                {/* Floating emoji farm scene */}
-                <motion.div
-                    animate={{ y: [0, -10, 0] }}
-                    transition={{ repeat: Infinity, duration: 5, ease: 'easeInOut' }}
-                    className="absolute bottom-24 right-8 text-5xl opacity-30"
-                >🌾</motion.div>
-                <motion.div
-                    animate={{ y: [0, -8, 0] }}
-                    transition={{ repeat: Infinity, duration: 6, delay: 1, ease: 'easeInOut' }}
-                    className="absolute top-1/3 right-16 text-3xl opacity-20"
-                >🥬</motion.div>
+                <div className="relative z-10 space-y-8 my-auto py-8">
+                    <div>
+                        <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-brand-light text-xs font-bold mb-4 border border-brand-light/20">
+                            <Leaf size={12} />
+                            <span>Hybrid Agricultural Marketplace</span>
+                        </span>
+                        <h1 className="text-4xl xl:text-5xl font-extrabold text-white tracking-tight leading-[1.08] mb-4">
+                            Farm connections,{' '}
+                            <span className="text-brand-light">made clearer.</span>
+                        </h1>
+                        <p className="text-white/70 text-sm xl:text-base leading-relaxed max-w-md">
+                            Access fresh produce, agricultural inputs, and livestock from Farmmerce Direct and independent partner sellers.
+                        </p>
+                    </div>
+
+                    <div className="space-y-3 pt-2">
+                        {[
+                            { icon: Leaf, text: 'Clear seller attribution and product traceability' },
+                            { icon: Sprout, text: 'Individual shopping, family bundles, and shared group deals' },
+                        ].map(({ icon: Icon, text }) => (
+                            <div key={text} className="flex items-center gap-3 bg-white/[0.06] border border-white/10 rounded-2xl p-3.5 max-w-md">
+                                <div className="w-8 h-8 bg-brand-light text-brand-dark rounded-xl flex items-center justify-center shrink-0">
+                                    <Icon size={15} />
+                                </div>
+                                <p className="text-xs sm:text-sm text-white/85 font-semibold">{text}</p>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                <div className="relative z-10 text-xs text-white/45 flex items-center justify-between border-t border-white/10 pt-6">
+                    <span>© {new Date().getFullYear()} Farmmerce</span>
+                    <span>Direct &amp; Independent Sellers</span>
+                </div>
             </motion.div>
 
             {/* Right Panel — Form */}
-            <div className="flex-1 flex flex-col justify-center items-center px-6 sm:px-12 py-16">
-                {/* Mobile Logo */}
-                <Link to="/" className="lg:hidden mb-10">
-                    <img src="/farmmerce-20.png" alt="Farmmerce" className="h-10 w-auto object-contain" />
-                </Link>
-
-                <motion.div
-                    initial={{ opacity: 0, y: 24 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-                    className="w-full max-w-md"
-                >
-                    <div className="mb-10">
-                        <h2 className="text-4xl font-black text-brand-dark tracking-tighter leading-tight">Welcome back</h2>
-                        <p className="mt-2 text-gray-400 font-medium">Sign in to continue to your dashboard</p>
+            <div className="flex-1 flex flex-col justify-center items-center px-4 sm:px-8 lg:px-12 py-12">
+                <div className="w-full max-w-md">
+                    {/* Mobile Header */}
+                    <div className="flex items-center justify-between lg:hidden mb-8">
+                        <Link to="/">
+                            <Logo variant="dark" className="h-8 w-36" />
+                        </Link>
+                        <Link
+                            to="/"
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-dark/65 hover:text-brand-dark"
+                        >
+                            <ArrowLeft size={14} />
+                            <span>Back home</span>
+                        </Link>
                     </div>
 
-                    <form className="space-y-5" onSubmit={handleSubmit}>
-                        {/* Email */}
-                        <div>
-                            <label htmlFor="email" className="block text-xs font-black text-brand-dark/50 uppercase tracking-widest mb-2">
-                                Email address
-                            </label>
-                            <div className="relative">
-                                <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
-                                    <Mail className="h-4 w-4 text-gray-400" />
-                                </div>
-                                <input
-                                    id="email"
-                                    name="email"
-                                    type="email"
-                                    autoComplete="email"
-                                    required
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    className="block w-full pl-11 pr-4 py-4 bg-white border border-gray-200 rounded-2xl text-brand-dark placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-dark/20 focus:border-brand-dark text-sm font-medium transition-all shadow-sm"
-                                    placeholder="you@example.com"
-                                />
-                            </div>
+                    <motion.div
+                        initial={{ opacity: 0, y: 16 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.45 }}
+                        className="bg-white p-7 sm:p-10 rounded-3xl border border-brand-dark/10 shadow-[0_16px_40px_-15px_rgba(1,63,49,0.1)]"
+                    >
+                        <div className="mb-8">
+                            <span className="text-xs font-extrabold uppercase tracking-wider text-brand-green">
+                                Account Access
+                            </span>
+                            <h2 className="text-2xl sm:text-3xl font-extrabold text-brand-dark tracking-tight mt-1">
+                                Welcome back
+                            </h2>
+                            <p className="mt-1 text-xs sm:text-sm text-brand-dark/60 font-medium">
+                                Sign in to manage your basket, orders, or partner dashboard
+                            </p>
                         </div>
 
-                        {/* Password */}
-                        <div>
-                            <label htmlFor="password" className="block text-xs font-black text-brand-dark/50 uppercase tracking-widest mb-2">
-                                Password
-                            </label>
-                            <div className="relative">
-                                <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
-                                    <Lock className="h-4 w-4 text-gray-400" />
-                                </div>
-                                <input
-                                    id="password"
-                                    name="password"
-                                    type={showPassword ? 'text' : 'password'}
-                                    autoComplete="current-password"
-                                    required
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    className="block w-full pl-11 pr-12 py-4 bg-white border border-gray-200 rounded-2xl text-brand-dark placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-dark/20 focus:border-brand-dark text-sm font-medium transition-all shadow-sm"
-                                    placeholder="••••••••"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute inset-y-0 right-4 flex items-center text-gray-300 hover:text-gray-500 transition-colors"
+                        <form className="space-y-5" onSubmit={handleSubmit}>
+                            {/* Email */}
+                            <div>
+                                <label
+                                    htmlFor="email"
+                                    className="block text-xs font-extrabold text-brand-dark/70 uppercase tracking-wider mb-1.5"
                                 >
-                                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                                </button>
+                                    Email address
+                                </label>
+                                <div className="relative">
+                                    <div className="absolute inset-y-0 left-3.5 flex items-center pointer-events-none">
+                                        <Mail className="h-4 w-4 text-brand-dark/40" />
+                                    </div>
+                                    <input
+                                        id="email"
+                                        name="email"
+                                        type="email"
+                                        autoComplete="email"
+                                        required
+                                        value={email}
+                                        onChange={(e) => setEmail(e.target.value)}
+                                        className="block w-full pl-10 pr-4 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 rounded-xl text-brand-dark placeholder:text-brand-dark/35 focus:outline-none focus:bg-white focus:border-brand-green text-sm font-semibold transition-all"
+                                        placeholder="you@example.com"
+                                    />
+                                </div>
                             </div>
-                            <div className="mt-2 flex justify-end">
-                                <Link to="/forgot-password" className="text-xs font-bold text-brand-dark/40 hover:text-brand-dark transition-colors">
-                                    Forgot password?
-                                </Link>
+
+                            {/* Password */}
+                            <div>
+                                <div className="flex items-center justify-between mb-1.5">
+                                    <label
+                                        htmlFor="password"
+                                        className="block text-xs font-extrabold text-brand-dark/70 uppercase tracking-wider"
+                                    >
+                                        Password
+                                    </label>
+                                    <Link
+                                        to="/forgot-password"
+                                        className="text-xs font-bold text-brand-green hover:underline transition-colors"
+                                    >
+                                        Forgot password?
+                                    </Link>
+                                </div>
+                                <div className="relative">
+                                    <div className="absolute inset-y-0 left-3.5 flex items-center pointer-events-none">
+                                        <Lock className="h-4 w-4 text-brand-dark/40" />
+                                    </div>
+                                    <input
+                                        id="password"
+                                        name="password"
+                                        type={showPassword ? 'text' : 'password'}
+                                        autoComplete="current-password"
+                                        required
+                                        value={password}
+                                        onChange={(e) => setPassword(e.target.value)}
+                                        className="block w-full pl-10 pr-11 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 rounded-xl text-brand-dark placeholder:text-brand-dark/35 focus:outline-none focus:bg-white focus:border-brand-green text-sm font-semibold transition-all"
+                                        placeholder="••••••••"
+                                    />
+                                    <button
+                                        type="button"
+                                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                        onClick={() => setShowPassword(!showPassword)}
+                                        className="absolute inset-y-0 right-3.5 flex items-center text-brand-dark/40 hover:text-brand-dark transition-colors cursor-pointer"
+                                    >
+                                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                                    </button>
+                                </div>
                             </div>
-                        </div>
 
-                        {/* Error */}
-                        {error && (
-                            <motion.div
-                                initial={{ opacity: 0, height: 0 }}
-                                animate={{ opacity: 1, height: 'auto' }}
-                                className="rounded-2xl bg-brand-red/5 border border-brand-red/20 px-5 py-4"
-                            >
-                                <p className="text-sm font-bold text-brand-red">{error}</p>
-                            </motion.div>
-                        )}
-
-                        {/* Submit */}
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="w-full flex items-center justify-center gap-2 py-4 px-6 bg-brand-dark text-white rounded-full font-black text-sm tracking-tight hover:bg-black transition-all shadow-xl shadow-brand-dark/20 disabled:opacity-50 active:scale-95"
-                        >
-                            {loading ? (
-                                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                            ) : (
-                                <>Sign in <ArrowRight className="h-4 w-4" /></>
+                            {/* Error */}
+                            {error && (
+                                <motion.div
+                                    role="alert"
+                                    initial={{ opacity: 0, height: 0 }}
+                                    animate={{ opacity: 1, height: 'auto' }}
+                                    className="rounded-xl bg-brand-red/10 border border-brand-red/25 px-4 py-3"
+                                >
+                                    <p className="text-xs sm:text-sm font-bold text-brand-red">{error}</p>
+                                </motion.div>
                             )}
-                        </button>
-                    </form>
 
-                    <p className="mt-8 text-center text-sm text-gray-400">
-                        Don't have an account?{' '}
-                        <Link to="/register" className="font-black text-brand-dark hover:text-brand-mars transition-colors">
-                            Create one free
-                        </Link>
-                    </p>
-                </motion.div>
+                            {/* Submit */}
+                            <button
+                                type="submit"
+                                disabled={loading}
+                                className="w-full flex items-center justify-center gap-2 py-3.5 px-6 bg-brand-dark text-brand-light rounded-xl font-extrabold text-xs uppercase tracking-wider hover:bg-brand-green hover:text-white transition-all shadow-md disabled:opacity-50 active:scale-[0.99] cursor-pointer"
+                            >
+                                {loading ? (
+                                    <div className="w-4 h-4 border-2 border-brand-light/30 border-t-brand-light rounded-full animate-spin" />
+                                ) : (
+                                    <>
+                                        <span>Sign In</span>
+                                        <ArrowRight className="h-4 w-4" />
+                                    </>
+                                )}
+                            </button>
+                        </form>
+
+                        <p className="mt-6 pt-5 border-t border-brand-dark/[0.08] text-center text-xs sm:text-sm text-brand-dark/60">
+                            Don&apos;t have an account?{' '}
+                            <Link to="/register" className="font-extrabold text-brand-dark hover:text-brand-green transition-colors">
+                                Create an account
+                            </Link>
+                        </p>
+                    </motion.div>
+                </div>
             </div>
         </div>
     );

@@ -25,6 +25,7 @@ async function request(endpoint: string, options: RequestInit = {}) {
 }
 
 export const api = {
+    request,
     get: (endpoint: string, options?: RequestInit) => request(endpoint, { ...options, method: 'GET' }),
     post: (endpoint: string, body: any, options?: RequestInit) => request(endpoint, { ...options, method: 'POST', body: JSON.stringify(body) }),
     put: (endpoint: string, body: any, options?: RequestInit) => request(endpoint, { ...options, method: 'PUT', body: JSON.stringify(body) }),

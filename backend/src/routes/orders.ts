@@ -1,92 +1,58 @@
 import express from 'express';
 import { PrismaClient } from '@prisma/client';
-import { createNotification } from './notifications';
+import defaultPrisma from '../utils/prisma';
+import { AuthRequest } from '../middleware/authMiddleware';
+import { DeliveryError, deliveryDate, earliestDelivery } from '../utils/deliveryDates';
 
+export function createOrderRouter(prisma: PrismaClient) {
 const router = express.Router();
-const prisma = new PrismaClient();
 
 // POST /api/orders - Create a new order
-router.post('/', async (req, res) => {
+router.post('/', async (req: AuthRequest, res) => {
     try {
-        const { buyerId, items, shippingAddress, paymentMethod } = req.body;
-
-        // Calculate total amount from database prices to ensure accuracy (security)
-        let totalAmount = 0;
-        const orderItemsData = [];
-
-        for (const item of items) {
-            const product = await prisma.product.findUnique({ where: { id: item.productId } });
-            if (!product) {
-                return res.status(404).json({ error: `Product ID ${item.productId} not found` });
+        const account = req.user && await prisma.user.findUnique({where:{id:req.user.userId},select:{id:true}});
+        if (!account) throw new DeliveryError(401, 'Please sign in to place your order.');
+        const { items, shippingAddress, paymentMethod, deliveryPreference } = req.body;
+        if (req.body.buyerId !== undefined && Number(req.body.buyerId) !== account.id) throw new DeliveryError(403, 'You can only place an order for your own account.');
+        if (!Array.isArray(items) || !items.length || items.length > 100 || items.some(item => !Number.isSafeInteger(item.productId) || item.productId <= 0 || !Number.isSafeInteger(item.quantity) || item.quantity <= 0) || new Set(items.map(item=>item.productId)).size !== items.length) throw new DeliveryError(400, 'Review your basket items and quantities before checking out.');
+        if (typeof shippingAddress !== 'string' || !shippingAddress.trim() || shippingAddress.length > 1000) throw new DeliveryError(400, 'Enter a delivery address.');
+        if (!['card','cod'].includes(paymentMethod)) throw new DeliveryError(400, 'Choose a payment method.');
+        if (!['TOGETHER','SPLIT'].includes(deliveryPreference)) throw new DeliveryError(400, 'Choose one delivery or allow separate deliveries.');
+        const preferred = deliveryDate(req.body.deliveryDate);
+        const order = await prisma.$transaction(async tx => {
+            const products = await tx.product.findMany({where:{id:{in:items.map(item=>item.productId)}}});
+            if (products.length !== items.length) throw new DeliveryError(409, 'A basket item is no longer available. Please review your basket.');
+            const earliest = earliestDelivery(products,deliveryPreference);
+            if (preferred.toISOString().slice(0,10) < earliest) throw new DeliveryError(409, `Based on current product availability, choose ${earliest} or a later date.`);
+            let totalAmount = 0;
+            const lines = [];
+            for (const item of [...items].sort((a,b)=>a.productId-b.productId)) {
+                const product = products.find(product=>product.id===item.productId)!;
+                const reserved = await tx.product.updateMany({where:{id:product.id,stock:{gte:item.quantity}},data:{stock:{decrement:item.quantity}}});
+                if (reserved.count !== 1) throw new DeliveryError(409, `${product.name} does not have enough stock. Please review your basket.`);
+                totalAmount += Number(product.price) * item.quantity;
+                lines.push({productId:product.id,quantity:item.quantity,price:product.price});
             }
-            // Check stock? For MVP, we skip strictly enforcing stock but logic would go here.
-
-            const itemTotal = Number(product.price) * item.quantity;
-            totalAmount += itemTotal;
-
-            orderItemsData.push({
-                productId: item.productId,
-                quantity: item.quantity,
-                price: product.price // Snapshot price
-            });
-        }
-
-        // Transaction to create order, items, and deduct stock
-        const order = await prisma.$transaction(async (tx) => {
-            // 1. Create the order
-            const newOrder = await tx.order.create({
-                data: {
-                    buyerId: Number(buyerId),
-                    totalAmount: totalAmount,
-                    shippingAddress,
-                    paymentMethod,
-                    status: 'PENDING',
-                    items: {
-                        create: orderItemsData
-                    }
-                },
-                include: { items: { include: { product: { include: { farmer: true } } } } }
-            });
-
-            // 2. Deduct stock for each item
-            for (const item of items) {
-                await tx.product.update({
-                    where: { id: item.productId },
-                    data: {
-                        stock: {
-                            decrement: item.quantity
-                        }
-                    }
-                });
-            }
-
-            return newOrder;
+            const created = await tx.order.create({data:{buyerId:account.id,totalAmount,shippingAddress:shippingAddress.trim(),paymentMethod,deliveryDate:preferred,deliveryPreference,status:'PENDING',items:{create:lines}},include:{items:{include:{product:true}}}});
+            for (const farmerId of new Set(products.map(product=>product.farmerId))) await tx.notification.create({data:{userId:farmerId,title:'New order received',body:`Order #${created.id} includes your products. Review its requested day and availability before fulfilment.`,type:'ORDER'}});
+            return created;
         });
-
-        // Notify each unique farmer about the new order
-        const farmerIds = [...new Set(order.items.map((i: any) => i.product.farmerId))];
-        for (const farmerId of farmerIds) {
-            await createNotification(
-                farmerId as number,
-                '🛒 New Order Received',
-                `Order #${order.id} has been placed for your products. Total: ₦${Number(totalAmount).toLocaleString()}.`,
-                'ORDER'
-            );
-        }
-
         res.status(201).json(order);
-
     } catch (error) {
-        console.error('Create Order Error:', error);
-        res.status(500).json({ error: 'Failed to create order' });
+        res.status(error instanceof DeliveryError ? error.status : 503).json({error:error instanceof DeliveryError?error.message:'Your order was not created. Please try again.'});
     }
 });
 
 // GET /api/orders - Get orders with optional filtering
-router.get('/', async (req, res) => {
+router.get('/', async (req: AuthRequest, res) => {
     try {
         const { buyerId, farmerId } = req.query;
         let where: any = {};
+        if (req.user?.role !== 'ADMIN') {
+            if (buyerId && Number(buyerId) !== req.user?.userId) return void res.status(403).json({error:'You can only view your own purchases.'});
+            if (farmerId && (req.user?.role !== 'FARMER' || Number(farmerId) !== req.user.userId)) return void res.status(403).json({error:'You can only view your own incoming items.'});
+            if (!buyerId && !farmerId) where.buyerId = req.user?.userId;
+        }
 
         if (buyerId) {
             where.buyerId = Number(buyerId);
@@ -126,7 +92,8 @@ router.get('/', async (req, res) => {
             result = orders.map(order => ({
                 ...order,
                 // Optional: Filter items to only show those belonging to this farmer
-                // items: order.items.filter(item => item.product.farmerId === Number(farmerId))
+                items: order.items.filter(item => item.product.farmerId === Number(farmerId)),
+                totalAmount: order.items.filter(item => item.product.farmerId === Number(farmerId)).reduce((sum,item)=>sum+Number(item.price)*item.quantity,0) as any
             }));
         }
 
@@ -138,9 +105,10 @@ router.get('/', async (req, res) => {
 });
 
 // GET /api/orders/user/:userId - Get orders for a user (Legacy/Helper)
-router.get('/user/:userId', async (req, res) => {
+router.get('/user/:userId', async (req: AuthRequest, res) => {
     try {
         const { userId } = req.params;
+        if (req.user?.role !== 'ADMIN' && Number(userId) !== req.user?.userId) return void res.status(403).json({error:'You can only view your own purchases.'});
         const orders = await prisma.order.findMany({
             where: { buyerId: Number(userId) },
             include: {
@@ -158,7 +126,7 @@ router.get('/user/:userId', async (req, res) => {
 });
 
 // GET /api/orders/:id - Get specific order details
-router.get('/:id', async (req, res) => {
+router.get('/:id', async (req: AuthRequest, res) => {
     try {
         const { id } = req.params;
         const order = await prisma.order.findUnique({
@@ -176,6 +144,7 @@ router.get('/:id', async (req, res) => {
             }
         });
         if (!order) return res.status(404).json({ error: 'Order not found' });
+        if (req.user?.role !== 'ADMIN' && order.buyerId !== req.user?.userId) return void res.status(404).json({error:'Order not found'});
         res.json(order);
     } catch (error) {
         res.status(500).json({ error: 'Failed to fetch order' });
@@ -183,43 +152,38 @@ router.get('/:id', async (req, res) => {
 });
 
 // PUT /api/orders/:id/status - Update order status or tracking note
-router.put('/:id/status', async (req, res) => {
+router.put('/:id/status', async (req: AuthRequest, res) => {
+    if (req.user?.role !== 'ADMIN') return void res.status(403).json({error:'Only the Farmmerce team can update a marketplace order.'});
     try {
         const { id } = req.params;
         const { status, trackingNote } = req.body;
-
-        const updatedOrder = await prisma.order.update({
-            where: { id: Number(id) },
-            data: {
-                ...(status && { status }),
-                ...(trackingNote !== undefined && { trackingNote })
+        if (trackingNote !== undefined && (typeof trackingNote !== 'string' || trackingNote.length > 1000)) return void res.status(400).json({error:'Use a note of up to 1,000 characters.'});
+        const updatedOrder = await prisma.$transaction(async tx => {
+            await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${Number(id)} FOR UPDATE`;
+            const current = await tx.order.findUnique({where:{id:Number(id)}});
+            if(!current)throw new DeliveryError(404,'Order not found.');
+            if(status && status!==current.status){
+                const next:Record<string,string[]>={PENDING:['CONFIRMED','CANCELLED'],CONFIRMED:['READY_FOR_PICKUP','CANCELLED'],READY_FOR_PICKUP:['SHIPPED','DELIVERED','CANCELLED'],SHIPPED:['DELIVERED'],DELIVERED:[],CANCELLED:[]};
+                if(!next[current.status]?.includes(status))throw new DeliveryError(409,'That order status change is not available.');
+                if(status!=='CONFIRMED' && await tx.orderDelivery.count({where:{orderId:Number(id),status:{not:'CANCELLED'}}}))throw new DeliveryError(409,'Use the individual delivery controls for this order.');
             }
+            const updated=await tx.order.update({where:{id:Number(id)},data:{...(status&&{status}),...(trackingNote!==undefined&&{trackingNote})}});
+            if(status==='CANCELLED' && current.status!=='CANCELLED'){
+                const orderItems = await tx.orderItem.findMany({where:{orderId:Number(id)}});
+                for(const item of orderItems){
+                    await tx.product.update({where:{id:item.productId},data:{stock:{increment:item.quantity}}});
+                }
+            }
+            if(status && status!==current.status)await tx.notification.create({data:{userId:current.buyerId,title:`Order #${id} updated`,body:`Order status: ${String(status).toLowerCase().replace(/_/g,' ')}. Review the delivery plan in My orders.`,type:'ORDER'}});
+            return updated;
         });
-
-        // Notify buyer about status change
-        if (status) {
-            const statusMessages: Record<string, string> = {
-                CONFIRMED: '✅ Your order has been confirmed by the farmer.',
-                READY_FOR_PICKUP: '📦 Your order is packed and ready for pickup.',
-                SHIPPED: '🚚 Your order is on the way!',
-                DELIVERED: '🎉 Your order has been delivered. Enjoy your fresh produce!'
-            };
-            const msg = statusMessages[status];
-            if (msg) {
-                await createNotification(
-                    updatedOrder.buyerId,
-                    `Order #${id} — ${status.replace(/_/g, ' ')}`,
-                    msg,
-                    'ORDER'
-                );
-            }
-        }
 
         res.json(updatedOrder);
     } catch (error) {
-        console.error('Update Order Status Error:', error);
-        res.status(500).json({ error: 'Failed to update order status' });
+        res.status(error instanceof DeliveryError?error.status:503).json({ error:error instanceof DeliveryError?error.message:'Failed to update order status' });
     }
 });
 
-export default router;
+return router;
+}
+export default createOrderRouter(defaultPrisma);

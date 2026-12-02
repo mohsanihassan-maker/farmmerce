@@ -3,6 +3,7 @@ import { X, Star, MessageSquare, Send, CheckCircle2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
+import { api } from '../api';
 
 interface Review {
     id: number;
@@ -28,8 +29,8 @@ export default function ReviewModal({ isOpen, onClose, productId, productName }:
     const [submitting, setSubmitting] = useState(false);
     const [canReview, setCanReview] = useState(false);
     const [success, setSuccess] = useState(false);
+    const [submitError, setSubmitError] = useState('');
 
-    // Form state
     const [rating, setRating] = useState(5);
     const [comment, setComment] = useState('');
     const [hoveredStar, setHoveredStar] = useState(0);
@@ -49,13 +50,19 @@ export default function ReviewModal({ isOpen, onClose, productId, productName }:
     };
 
     const checkCanReview = async () => {
-        if (!isAuthenticated || !user) return;
+        if (!isAuthenticated || !user) {
+            setCanReview(false);
+            return;
+        }
         try {
-            // Re-using the logic from the backend route directly via a mock check
-            // In a real app, you might have a specific Check Eligibility endpoint
-            // For now, we'll try to post and handle the 403, or just allow the attempt.
-            setCanReview(true);
-        } catch (err) {
+            const res = await api.get(`/products/${productId}/reviews/can-review`);
+            if (res.ok) {
+                const data = await res.json();
+                setCanReview(Boolean(data.canReview));
+            } else {
+                setCanReview(false);
+            }
+        } catch {
             setCanReview(false);
         }
     };
@@ -64,6 +71,7 @@ export default function ReviewModal({ isOpen, onClose, productId, productName }:
         if (isOpen) {
             setLoading(true);
             setSuccess(false);
+            setSubmitError('');
             fetchReviews();
             checkCanReview();
         }
@@ -74,12 +82,9 @@ export default function ReviewModal({ isOpen, onClose, productId, productName }:
         if (!isAuthenticated || !user) return;
 
         setSubmitting(true);
+        setSubmitError('');
         try {
-            const res = await fetch(`${API_URL}/products/${productId}/reviews`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ userId: user.id, rating, comment })
-            });
+            const res = await api.post(`/products/${productId}/reviews`, { rating, comment });
 
             if (res.ok) {
                 setSuccess(true);
@@ -87,10 +92,10 @@ export default function ReviewModal({ isOpen, onClose, productId, productName }:
                 fetchReviews();
             } else {
                 const errData = await res.json();
-                alert(errData.error || 'Failed to post review');
+                setSubmitError(errData.error || 'Failed to post review');
             }
-        } catch (err) {
-            alert('Network error');
+        } catch {
+            setSubmitError('Network error while posting review.');
         } finally {
             setSubmitting(false);
         }
@@ -100,131 +105,203 @@ export default function ReviewModal({ isOpen, onClose, productId, productName }:
 
     return (
         <AnimatePresence>
-            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Reviews for ${productName}`}
+                className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            >
                 <motion.div
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     onClick={onClose}
-                    className="absolute inset-0 bg-brand-dark/60 backdrop-blur-sm"
+                    className="absolute inset-0 bg-brand-dark/70 backdrop-blur-sm"
                 />
 
                 <motion.div
-                    initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                    initial={{ opacity: 0, scale: 0.95, y: 12 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.9, y: 20 }}
-                    className="relative bg-white w-full max-w-2xl rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+                    exit={{ opacity: 0, scale: 0.95, y: 12 }}
+                    className="relative bg-white w-full max-w-xl rounded-3xl shadow-2xl border border-brand-dark/10 overflow-hidden flex flex-col max-h-[88vh]"
                 >
                     {/* Header */}
-                    <div className="p-6 border-b border-gray-50 flex justify-between items-center bg-gray-50/50">
+                    <div className="p-5 sm:p-6 border-b border-brand-dark/10 flex justify-between items-center bg-[#FAF8F5]">
                         <div>
-                            <h2 className="text-2xl font-black text-brand-dark tracking-tight">{productName}</h2>
+                            <h2 className="text-xl font-extrabold text-brand-dark tracking-tight">{productName}</h2>
                             <div className="flex items-center gap-2 mt-1">
-                                <div className="flex text-yellow-400">
-                                    {[1, 2, 3, 4, 5].map(s => (
-                                        <Star key={s} size={14} className={s <= Math.round(avgRating) ? 'fill-current' : 'text-gray-200'} />
+                                <div className="flex text-amber-400">
+                                    {[1, 2, 3, 4, 5].map((s) => (
+                                        <Star
+                                            key={s}
+                                            size={13}
+                                            className={
+                                                s <= Math.round(avgRating) ? 'fill-current' : 'text-brand-dark/15'
+                                            }
+                                        />
                                     ))}
                                 </div>
-                                <span className="text-sm font-bold text-gray-500">{avgRating.toFixed(1)} ({count} reviews)</span>
+                                <span className="text-xs font-bold text-brand-dark/60">
+                                    {avgRating.toFixed(1)} ({count} reviews)
+                                </span>
                             </div>
                         </div>
-                        <button onClick={onClose} className="p-2 hover:bg-white rounded-full transition-colors text-gray-400 hover:text-brand-dark">
-                            <X size={24} />
+                        <button
+                            type="button"
+                            aria-label="Close reviews modal"
+                            onClick={onClose}
+                            className="p-2 bg-white hover:bg-brand-dark/5 rounded-full border border-brand-dark/10 transition-colors text-brand-dark/50 hover:text-brand-dark cursor-pointer"
+                        >
+                            <X size={20} />
                         </button>
                     </div>
 
-                    <div className="flex-1 overflow-y-auto p-6 space-y-8 no-scrollbar">
+                    <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 custom-scrollbar">
                         {/* New Review Form */}
                         {isAuthenticated ? (
                             success ? (
                                 <motion.div
-                                    initial={{ opacity: 0, y: 10 }}
+                                    initial={{ opacity: 0, y: 8 }}
                                     animate={{ opacity: 1, y: 0 }}
-                                    className="bg-brand-light/10 p-8 rounded-3xl text-center border border-brand-light/20"
+                                    className="bg-brand-light/25 p-6 rounded-2xl text-center border border-brand-dark/15"
                                 >
-                                    <div className="bg-brand-light text-brand-dark w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4">
-                                        <CheckCircle2 size={24} />
+                                    <div className="bg-brand-dark text-brand-light w-11 h-11 rounded-xl flex items-center justify-center mx-auto mb-3">
+                                        <CheckCircle2 size={22} />
                                     </div>
-                                    <h3 className="text-xl font-bold text-brand-dark">Review Shared!</h3>
-                                    <p className="text-brand-dark/60 text-sm mt-1">Your feedback helps the community and {productName}'s farmer.</p>
-                                    <button onClick={() => setSuccess(false)} className="mt-4 text-sm font-bold text-brand-light underline">Post another</button>
+                                    <h3 className="text-base font-extrabold text-brand-dark">Review Shared!</h3>
+                                    <p className="text-brand-dark/65 text-xs mt-1">
+                                        Your feedback helps buyers and {productName}&apos;s supplier.
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSuccess(false)}
+                                        className="mt-3 text-xs font-extrabold text-brand-green underline cursor-pointer"
+                                    >
+                                        Post another review
+                                    </button>
                                 </motion.div>
-                            ) : (
-                                <div className="bg-gray-50 p-6 rounded-3xl border border-gray-100">
-                                    <h3 className="text-lg font-bold text-brand-dark mb-4 flex items-center gap-2">
-                                        <MessageSquare size={18} className="text-brand-light" />
-                                        Write a Review
+                            ) : canReview ? (
+                                <div className="bg-[#FAF8F5] p-5 rounded-2xl border border-brand-dark/10">
+                                    <h3 className="text-sm font-extrabold text-brand-dark mb-3 flex items-center gap-2 uppercase tracking-wider">
+                                        <MessageSquare size={15} className="text-brand-green" />
+                                        <span>Write a Review</span>
                                     </h3>
+                                    {submitError && (
+                                        <p role="alert" className="text-xs font-bold text-brand-red mb-3 bg-brand-red/10 px-3 py-2 rounded-lg">
+                                            {submitError}
+                                        </p>
+                                    )}
                                     <form onSubmit={handleSubmit} className="space-y-4">
-                                        <div className="flex gap-2">
-                                            {[1, 2, 3, 4, 5].map(s => (
+                                        <div className="flex gap-1.5">
+                                            {[1, 2, 3, 4, 5].map((s) => (
                                                 <button
                                                     key={s}
                                                     type="button"
                                                     onMouseEnter={() => setHoveredStar(s)}
                                                     onMouseLeave={() => setHoveredStar(0)}
                                                     onClick={() => setRating(s)}
-                                                    className="transition-transform active:scale-90"
+                                                    className="p-0.5 transition-transform active:scale-90 cursor-pointer"
                                                 >
                                                     <Star
-                                                        size={28}
-                                                        className={s <= (hoveredStar || rating) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}
+                                                        size={24}
+                                                        className={
+                                                            s <= (hoveredStar || rating)
+                                                                ? 'fill-amber-400 text-amber-400'
+                                                                : 'text-brand-dark/20'
+                                                        }
                                                     />
                                                 </button>
                                             ))}
                                         </div>
                                         <textarea
                                             value={comment}
-                                            onChange={e => setComment(e.target.value)}
-                                            placeholder="Share your experience with this produce..."
-                                            className="w-full h-24 p-4 bg-white border border-gray-100 rounded-2xl focus:ring-2 focus:ring-brand-light outline-none transition-all resize-none text-sm"
+                                            onChange={(e) => setComment(e.target.value)}
+                                            placeholder="Share your experience with this item…"
+                                            className="w-full h-24 p-3.5 bg-white border border-brand-dark/15 rounded-xl focus:border-brand-green outline-none transition-all resize-none text-xs sm:text-sm font-medium text-brand-dark"
                                             required
                                         />
                                         <button
                                             type="submit"
                                             disabled={submitting}
-                                            className="w-full bg-brand-dark text-white py-3 rounded-xl font-bold hover:bg-brand-light hover:text-brand-dark transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                                            className="w-full bg-brand-dark text-brand-light py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider hover:bg-brand-green hover:text-white transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                                         >
-                                            {submitting ? 'Posting...' : <>Submit Review <Send size={16} /></>}
+                                            {submitting ? (
+                                                'Posting…'
+                                            ) : (
+                                                <>
+                                                    <span>Submit Review</span>
+                                                    <Send size={14} />
+                                                </>
+                                            )}
                                         </button>
-                                        <p className="text-[10px] text-gray-400 text-center uppercase tracking-widest font-bold">
-                                            Reviews only allowed for delivered orders
+                                        <p className="text-[10px] text-brand-dark/50 text-center uppercase tracking-wider font-bold">
+                                            Reviews are verified against delivered orders
                                         </p>
                                     </form>
                                 </div>
+                            ) : (
+                                <div className="bg-[#FAF8F5] p-4 rounded-2xl text-center border border-brand-dark/10">
+                                    <p className="text-xs text-brand-dark/65 font-semibold">
+                                        Verified buyer reviews can be submitted once an order containing this item is marked Delivered.
+                                    </p>
+                                </div>
                             )
                         ) : (
-                            <div className="bg-brand-dark/5 p-6 rounded-3xl text-center border border-dashed border-brand-dark/10">
-                                <p className="text-sm text-gray-500 font-medium">Please log in to share your feedback.</p>
+                            <div className="bg-[#FAF8F5] p-5 rounded-2xl text-center border border-dashed border-brand-dark/15">
+                                <p className="text-xs sm:text-sm text-brand-dark/60 font-semibold">
+                                    Please sign in to share your product review.
+                                </p>
                             </div>
                         )}
 
                         {/* Review List */}
-                        <div className="space-y-6">
-                            <h3 className="text-lg font-bold text-brand-dark border-b border-gray-50 pb-2">Community Feedback</h3>
+                        <div className="space-y-4">
+                            <h3 className="text-xs font-extrabold uppercase tracking-wider text-brand-dark/60 border-b border-brand-dark/10 pb-2">
+                                Community Feedback
+                            </h3>
                             {loading ? (
-                                <div className="space-y-4 animate-pulse">
-                                    {[1, 2, 3].map(i => <div key={i} className="h-20 bg-gray-50 rounded-2xl" />)}
+                                <div className="space-y-3 animate-pulse">
+                                    {[1, 2].map((i) => (
+                                        <div key={i} className="h-16 bg-[#FAF8F5] rounded-2xl" />
+                                    ))}
                                 </div>
                             ) : reviews.length > 0 ? (
-                                reviews.map(r => (
-                                    <div key={r.id} className="group">
-                                        <div className="flex justify-between items-start mb-1">
-                                            <p className="font-bold text-brand-dark text-sm">{r.user.name}</p>
-                                            <div className="flex text-yellow-400">
-                                                {[1, 2, 3, 4, 5].map(s => <Star key={s} size={10} className={s <= r.rating ? 'fill-current' : 'text-gray-200'} />)}
+                                reviews.map((r) => (
+                                    <div
+                                        key={r.id}
+                                        className="p-4 rounded-2xl bg-[#FAF8F5] border border-brand-dark/[0.06]"
+                                    >
+                                        <div className="flex justify-between items-center mb-1">
+                                            <p className="font-extrabold text-brand-dark text-xs">{r.user.name}</p>
+                                            <div className="flex text-amber-400">
+                                                {[1, 2, 3, 4, 5].map((s) => (
+                                                    <Star
+                                                        key={s}
+                                                        size={11}
+                                                        className={
+                                                            s <= r.rating ? 'fill-current' : 'text-brand-dark/15'
+                                                        }
+                                                    />
+                                                ))}
                                             </div>
                                         </div>
-                                        <p className="text-gray-600 text-sm italic">"{r.comment}"</p>
-                                        <p className="text-[10px] text-gray-300 font-bold mt-2 uppercase tracking-tighter">
-                                            {new Date(r.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+                                        <p className="text-brand-dark/75 text-xs sm:text-sm italic">
+                                            &ldquo;{r.comment}&rdquo;
+                                        </p>
+                                        <p className="text-[10px] text-brand-dark/45 font-bold mt-1.5 uppercase tracking-wider">
+                                            {new Date(r.createdAt).toLocaleDateString(undefined, {
+                                                month: 'short',
+                                                year: 'numeric',
+                                            })}
                                         </p>
                                     </div>
                                 ))
                             ) : (
-                                <div className="text-center py-10">
-                                    <MessageSquare size={40} className="mx-auto text-gray-100 mb-2" />
-                                    <p className="text-sm text-gray-400">Be the first to review this product!</p>
+                                <div className="text-center py-8">
+                                    <MessageSquare size={32} className="mx-auto text-brand-dark/15 mb-2" />
+                                    <p className="text-xs font-semibold text-brand-dark/50">
+                                        Be the first to review this product!
+                                    </p>
                                 </div>
                             )}
                         </div>

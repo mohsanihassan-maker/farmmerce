@@ -63,6 +63,7 @@ model Product {
   imageUrl       String?
   traceabilityId String        @unique @default(uuid())
   harvestDate    DateTime?
+  availableFrom  DateTime?
   farmerId       Int
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
@@ -72,6 +73,7 @@ model Product {
   category       Category?     @relation(fields: [categoryName], references: [name])
   farmer         User          @relation(fields: [farmerId], references: [id])
   reviews        Review[]
+  traceBatches   TraceBatch[]
 }
 
 model JourneyStep {
@@ -91,6 +93,7 @@ model Order {
   shippingAddress String?
   paymentMethod   String?
   deliveryDate    DateTime?
+  deliveryPreference String @default("TOGETHER")
   trackingNote    String?
   buyerId         Int
   deliveryAgentId Int?
@@ -99,6 +102,7 @@ model Order {
   buyer           User        @relation("BuyerOrders", fields: [buyerId], references: [id])
   deliveryAgent   User?       @relation("DeliveryOrders", fields: [deliveryAgentId], references: [id])
   items           OrderItem[]
+  deliveries      OrderDelivery[]
 }
 
 model OrderItem {
@@ -111,6 +115,33 @@ model OrderItem {
   order        Order       @relation(fields: [orderId], references: [id])
   product      Product     @relation(fields: [productId], references: [id])
   settlement   Settlement? @relation(fields: [settlementId], references: [id])
+  deliveryItems OrderDeliveryItem[]
+}
+
+model OrderDelivery {
+  id            String @id @default(uuid())
+  orderId       Int
+  scheduledDate DateTime
+  timeWindow    String?
+  customerNote  String?
+  status        String @default("SCHEDULED")
+  createdBy     Int
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  order         Order @relation(fields: [orderId], references: [id])
+  items         OrderDeliveryItem[]
+  @@index([orderId, scheduledDate])
+}
+
+model OrderDeliveryItem {
+  id          String @id @default(uuid())
+  deliveryId  String
+  orderItemId Int
+  quantity    Int
+  delivery    OrderDelivery @relation(fields: [deliveryId], references: [id])
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id])
+  @@unique([deliveryId, orderItemId])
+  @@index([orderItemId])
 }
 
 model Settlement {
@@ -232,4 +263,41 @@ model Bundle {
   items       String[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+
+// Source declarations and handling history are recorded per physical batch.
+model TraceBatch {
+  id           String       @id @default(uuid())
+  code         String       @unique
+  productId    Int
+  originName   String
+  originArea   String
+  harvestDate  DateTime?
+  bestBefore   DateTime?
+  quantity     Decimal?     @db.Decimal(12, 3)
+  unit         String
+  status       String       @default("ACTIVE")
+  publishedAt  DateTime?
+  createdBy    Int
+  createdAt    DateTime     @default(now())
+  product      Product      @relation(fields: [productId], references: [id])
+  events       TraceEvent[]
+
+  @@index([productId, createdAt])
+}
+
+model TraceEvent {
+  id           String       @id @default(uuid())
+  batchId      String
+  stage        String
+  occurredAt   DateTime
+  location     String
+  note         String?
+  actorId      Int
+  actorRole    String
+  recordedAt   DateTime     @default(now())
+  batch        TraceBatch   @relation(fields: [batchId], references: [id])
+
+  @@index([batchId, occurredAt])
 }

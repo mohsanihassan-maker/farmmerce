@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Sprout, MapPin, Building, Info, ArrowRight, CheckCircle2, Landmark, CreditCard } from 'lucide-react';
-import { API_URL } from '../config';
+import { api } from '../api';
 
 interface FarmerApplicationModalProps {
     isOpen: boolean;
@@ -24,11 +24,7 @@ export default function FarmerApplicationModal({ isOpen, onClose, userId, onSucc
     const handleSubmit = async () => {
         setLoading(true);
         try {
-            const response = await fetch(`${API_URL}/users/${userId}/apply-farmer`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(formData)
-            });
+            const response = await api.post(`/users/${userId}/apply-farmer`, formData);
 
             if (response.ok) {
                 setStep(4); // Success step
@@ -54,75 +50,78 @@ export default function FarmerApplicationModal({ isOpen, onClose, userId, onSucc
 
     return (
         <AnimatePresence>
-            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-brand-dark/70 backdrop-blur-sm">
                 <motion.div
-                    initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                    initial={{ opacity: 0, scale: 0.95, y: 12 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.9, y: 20 }}
-                    className="bg-white w-full max-w-xl rounded-[2.5rem] shadow-2xl border border-gray-100 overflow-hidden relative"
+                    exit={{ opacity: 0, scale: 0.95, y: 12 }}
+                    className="bg-white w-full max-w-xl rounded-3xl shadow-2xl border border-brand-dark/10 overflow-hidden relative"
                 >
                     {/* Header */}
-                    <div className="bg-brand-dark px-8 py-10 relative overflow-hidden">
-                        <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -mr-32 -mt-32" />
-                        <button 
+                    <div className="bg-brand-dark px-6 sm:px-8 py-7 relative overflow-hidden">
+                        <div className="absolute top-0 right-0 w-48 h-48 bg-brand-light/10 rounded-full blur-2xl -mr-16 -mt-16 pointer-events-none" />
+                        <button
                             onClick={onClose}
-                            className="absolute top-6 right-6 p-2 text-white/40 hover:text-white transition-colors z-20"
+                            aria-label="Close application modal"
+                            className="absolute top-5 right-5 p-2 rounded-xl bg-white/10 text-white/70 hover:text-white hover:bg-white/20 transition-colors z-20"
                         >
-                            <X size={24} />
+                            <X size={20} />
                         </button>
-                        
+
                         <div className="relative z-10 flex items-center gap-4">
-                            <div className="w-12 h-12 bg-white/10 rounded-2xl flex items-center justify-center">
-                                <Sprout className="text-brand-light" size={24} />
+                            <div className="w-12 h-12 bg-brand-light rounded-2xl flex items-center justify-center text-brand-dark shrink-0">
+                                <Sprout size={24} />
                             </div>
                             <div>
-                                <h2 className="text-2xl font-black text-white tracking-tight">Onboarding Portal</h2>
-                                <p className="text-white/50 text-xs font-medium uppercase tracking-[0.2em] mt-1">Farmer Application • Step {step} of 3</p>
+                                <h2 className="text-xl sm:text-2xl font-display font-black text-white tracking-tight">Supplier Onboarding</h2>
+                                <p className="text-brand-light/80 text-xs font-bold uppercase tracking-widest mt-0.5">
+                                    Partner Application {step <= 3 ? `• Step ${step} of 3` : '• Complete'}
+                                </p>
                             </div>
                         </div>
                     </div>
 
                     {/* Progress Bar */}
-                    <div className="h-1 bg-gray-100 w-full flex">
+                    <div className="h-1.5 bg-[#F3F6F3] w-full flex">
                         {[1, 2, 3].map((s) => (
-                            <div 
-                                key={s} 
-                                className={`h-full transition-all duration-500 ${step >= s ? 'bg-brand-light w-1/3' : 'w-0'}`} 
+                            <div
+                                key={s}
+                                className={`h-full transition-all duration-300 ${step >= s ? 'bg-brand-green w-1/3' : 'w-0'}`}
                             />
                         ))}
                     </div>
 
-                    <div className="p-8 sm:p-10">
+                    <div className="p-6 sm:p-8">
                         {step === 1 && (
-                            <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
-                                <div className="space-y-2">
-                                    <h3 className="text-xl font-black text-brand-dark">Farm Identity</h3>
-                                    <p className="text-xs text-gray-500 font-medium leading-relaxed">Let's start with the basics. Tell us about your farming operation.</p>
+                            <motion.div initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} className="space-y-5">
+                                <div>
+                                    <h3 className="text-lg font-display font-black text-brand-dark">Farm Identity</h3>
+                                    <p className="text-xs text-brand-dark/60 font-medium mt-0.5">Tell us about your farm or agricultural supply operation.</p>
                                 </div>
-                                
+
                                 <div className="space-y-4">
-                                    <div className="space-y-2">
-                                        <label className="text-[10px] font-black text-brand-dark/40 uppercase tracking-widest pl-1">Official Farm Name</label>
+                                    <div className="space-y-1.5">
+                                        <label className="text-[11px] font-bold text-brand-dark/60 uppercase tracking-wider">Official Farm Name</label>
                                         <div className="relative group">
-                                            <Building className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-brand-dark transition-colors" size={18} />
-                                            <input 
-                                                type="text" 
+                                            <Building className="absolute left-4 top-1/2 -translate-y-1/2 text-brand-dark/35 group-focus-within:text-brand-dark transition-colors" size={17} />
+                                            <input
+                                                type="text"
                                                 value={formData.farmName}
-                                                onChange={(e) => setFormData({...formData, farmName: e.target.value})}
-                                                className="w-full pl-12 pr-6 py-4 bg-gray-50 border-2 border-transparent focus:border-brand-light focus:bg-white rounded-2xl font-bold transition-all outline-none"
+                                                onChange={(e) => setFormData({ ...formData, farmName: e.target.value })}
+                                                className="w-full pl-11 pr-4 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 focus:border-brand-dark focus:bg-white rounded-xl text-sm font-semibold text-brand-dark transition-all outline-none"
                                                 placeholder="Green Acres Farm"
                                             />
                                         </div>
                                     </div>
-                                    <div className="space-y-2">
-                                        <label className="text-[10px] font-black text-brand-dark/40 uppercase tracking-widest pl-1">Primary Location</label>
+                                    <div className="space-y-1.5">
+                                        <label className="text-[11px] font-bold text-brand-dark/60 uppercase tracking-wider">Primary Location</label>
                                         <div className="relative group">
-                                            <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-brand-dark transition-colors" size={18} />
-                                            <input 
-                                                type="text" 
+                                            <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-brand-dark/35 group-focus-within:text-brand-dark transition-colors" size={17} />
+                                            <input
+                                                type="text"
                                                 value={formData.location}
-                                                onChange={(e) => setFormData({...formData, location: e.target.value})}
-                                                className="w-full pl-12 pr-6 py-4 bg-gray-50 border-2 border-transparent focus:border-brand-light focus:bg-white rounded-2xl font-bold transition-all outline-none"
+                                                onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                                                className="w-full pl-11 pr-4 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 focus:border-brand-dark focus:bg-white rounded-xl text-sm font-semibold text-brand-dark transition-all outline-none"
                                                 placeholder="City, State"
                                             />
                                         </div>
@@ -132,21 +131,21 @@ export default function FarmerApplicationModal({ isOpen, onClose, userId, onSucc
                         )}
 
                         {step === 2 && (
-                            <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
-                                <div className="space-y-2">
-                                    <h3 className="text-xl font-black text-brand-dark">Your Story</h3>
-                                    <p className="text-xs text-gray-500 font-medium leading-relaxed">Tell buyers what makes your produce special and your farming journey.</p>
+                            <motion.div initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} className="space-y-5">
+                                <div>
+                                    <h3 className="text-lg font-display font-black text-brand-dark">Your Production Story</h3>
+                                    <p className="text-xs text-brand-dark/60 font-medium mt-0.5">Tell buyers what you cultivate and how you maintain quality.</p>
                                 </div>
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-brand-dark/40 uppercase tracking-widest pl-1">Farm Bio / Production Details</label>
+                                <div className="space-y-1.5">
+                                    <label className="text-[11px] font-bold text-brand-dark/60 uppercase tracking-wider">Farm Bio & Crops</label>
                                     <div className="relative group">
-                                        <Info className="absolute left-4 top-5 text-gray-400 group-focus-within:text-brand-dark transition-colors" size={18} />
-                                        <textarea 
+                                        <Info className="absolute left-4 top-4 text-brand-dark/35 group-focus-within:text-brand-dark transition-colors" size={17} />
+                                        <textarea
                                             rows={5}
                                             value={formData.bio}
-                                            onChange={(e) => setFormData({...formData, bio: e.target.value})}
-                                            className="w-full pl-12 pr-6 py-4 bg-gray-50 border-2 border-transparent focus:border-brand-light focus:bg-white rounded-2xl font-bold transition-all outline-none resize-none"
-                                            placeholder="We specialize in organic leafy greens and use sustainable practices..."
+                                            onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
+                                            className="w-full pl-11 pr-4 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 focus:border-brand-dark focus:bg-white rounded-xl text-sm font-semibold text-brand-dark transition-all outline-none resize-none"
+                                            placeholder="We specialize in organic leafy greens and sustainable practices..."
                                         />
                                     </div>
                                 </div>
@@ -154,34 +153,34 @@ export default function FarmerApplicationModal({ isOpen, onClose, userId, onSucc
                         )}
 
                         {step === 3 && (
-                            <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
-                                <div className="space-y-2">
-                                    <h3 className="text-xl font-black text-brand-dark">Financial Settlment</h3>
-                                    <p className="text-xs text-gray-500 font-medium leading-relaxed">Where should we send your earnings? Payments are processed automatically.</p>
+                            <motion.div initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} className="space-y-5">
+                                <div>
+                                    <h3 className="text-lg font-display font-black text-brand-dark">Payout Settlement Details</h3>
+                                    <p className="text-xs text-brand-dark/60 font-medium mt-0.5">Where should we remit your marketplace earnings?</p>
                                 </div>
                                 <div className="space-y-4">
-                                    <div className="space-y-2">
-                                        <label className="text-[10px] font-black text-brand-dark/40 uppercase tracking-widest pl-1">Bank Name</label>
+                                    <div className="space-y-1.5">
+                                        <label className="text-[11px] font-bold text-brand-dark/60 uppercase tracking-wider">Bank Name</label>
                                         <div className="relative group">
-                                            <Landmark className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-brand-dark transition-colors" size={18} />
-                                            <input 
-                                                type="text" 
+                                            <Landmark className="absolute left-4 top-1/2 -translate-y-1/2 text-brand-dark/35 group-focus-within:text-brand-dark transition-colors" size={17} />
+                                            <input
+                                                type="text"
                                                 value={formData.bankName}
-                                                onChange={(e) => setFormData({...formData, bankName: e.target.value})}
-                                                className="w-full pl-12 pr-6 py-4 bg-gray-50 border-2 border-transparent focus:border-brand-light focus:bg-white rounded-2xl font-bold transition-all outline-none"
+                                                onChange={(e) => setFormData({ ...formData, bankName: e.target.value })}
+                                                className="w-full pl-11 pr-4 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 focus:border-brand-dark focus:bg-white rounded-xl text-sm font-semibold text-brand-dark transition-all outline-none"
                                                 placeholder="e.g. Access Bank"
                                             />
                                         </div>
                                     </div>
-                                    <div className="space-y-2">
-                                        <label className="text-[10px] font-black text-brand-dark/40 uppercase tracking-widest pl-1">Account Number</label>
+                                    <div className="space-y-1.5">
+                                        <label className="text-[11px] font-bold text-brand-dark/60 uppercase tracking-wider">Account Number</label>
                                         <div className="relative group">
-                                            <CreditCard className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-brand-dark transition-colors" size={18} />
-                                            <input 
-                                                type="text" 
+                                            <CreditCard className="absolute left-4 top-1/2 -translate-y-1/2 text-brand-dark/35 group-focus-within:text-brand-dark transition-colors" size={17} />
+                                            <input
+                                                type="text"
                                                 value={formData.accountNumber}
-                                                onChange={(e) => setFormData({...formData, accountNumber: e.target.value})}
-                                                className="w-full pl-12 pr-6 py-4 bg-gray-50 border-2 border-transparent focus:border-brand-light focus:bg-white rounded-2xl font-bold transition-all outline-none"
+                                                onChange={(e) => setFormData({ ...formData, accountNumber: e.target.value })}
+                                                className="w-full pl-11 pr-4 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 focus:border-brand-dark focus:bg-white rounded-xl text-sm font-semibold text-brand-dark transition-all outline-none"
                                                 placeholder="0123456789"
                                             />
                                         </div>
@@ -191,18 +190,18 @@ export default function FarmerApplicationModal({ isOpen, onClose, userId, onSucc
                         )}
 
                         {step === 4 && (
-                            <motion.div 
-                                initial={{ opacity: 0, scale: 0.9 }} 
-                                animate={{ opacity: 1, scale: 1 }} 
-                                className="text-center py-10 space-y-6"
+                            <motion.div
+                                initial={{ opacity: 0, scale: 0.95 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                className="text-center py-8 space-y-4"
                             >
-                                <div className="w-20 h-20 bg-brand-light/20 rounded-full flex items-center justify-center mx-auto">
-                                    <CheckCircle2 size={48} className="text-brand-dark" />
+                                <div className="w-16 h-16 bg-brand-light/40 rounded-2xl flex items-center justify-center mx-auto text-brand-dark">
+                                    <CheckCircle2 size={36} />
                                 </div>
-                                <div className="space-y-2">
-                                    <h3 className="text-2xl font-black text-brand-dark tracking-tight">Application Submitted!</h3>
-                                    <p className="text-sm font-medium text-gray-500 max-w-xs mx-auto leading-relaxed">
-                                        Your request has been sent to our farm specialists. We'll review your profile and update your status shortly.
+                                <div className="space-y-1.5">
+                                    <h3 className="text-2xl font-display font-black text-brand-dark">Application Submitted!</h3>
+                                    <p className="text-xs sm:text-sm font-medium text-brand-dark/60 max-w-xs mx-auto leading-relaxed">
+                                        Your request has been sent to our supplier specialists. We will review your profile and update your status shortly.
                                     </p>
                                 </div>
                             </motion.div>
@@ -210,22 +209,22 @@ export default function FarmerApplicationModal({ isOpen, onClose, userId, onSucc
 
                         {/* Navigation Buttons */}
                         {step < 4 && (
-                            <div className="flex items-center gap-3 mt-10 pt-6 border-t border-gray-100">
+                            <div className="flex items-center gap-3 mt-8 pt-5 border-t border-brand-dark/10">
                                 {step > 1 && (
-                                    <button 
+                                    <button
                                         onClick={prevStep}
-                                        className="px-6 py-4 bg-gray-100 text-gray-500 rounded-2xl font-bold hover:bg-gray-200 transition-all active:scale-95"
+                                        className="px-5 py-3.5 bg-[#FAF8F5] border border-brand-dark/12 text-brand-dark/70 rounded-xl text-xs font-bold hover:bg-gray-100 transition-all"
                                     >
                                         Back
                                     </button>
                                 )}
-                                <button 
+                                <button
                                     onClick={step === 3 ? handleSubmit : nextStep}
                                     disabled={loading || (step === 1 && (!formData.farmName || !formData.location)) || (step === 3 && (!formData.bankName || !formData.accountNumber))}
-                                    className="flex-1 py-4 bg-brand-dark text-white rounded-2xl font-black text-sm uppercase tracking-widest hover:bg-black transition-all shadow-xl shadow-brand-dark/10 active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50"
+                                    className="flex-1 py-3.5 bg-brand-dark text-brand-light rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-brand-green hover:text-white transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
                                 >
-                                    {loading ? 'Submitting...' : step === 3 ? 'Finalize Application' : 'Continue'}
-                                    <ArrowRight size={16} />
+                                    {loading ? 'Submitting...' : step === 3 ? 'Submit Application' : 'Continue'}
+                                    <ArrowRight size={15} />
                                 </button>
                             </div>
                         )}

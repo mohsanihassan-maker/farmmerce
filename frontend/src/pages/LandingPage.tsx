@@ -9,9 +9,12 @@ import Footer from '../components/Footer';
 
 const LandingPage = () => {
     return (
-        <div className="min-h-screen bg-white overflow-x-hidden">
+        <div className="min-h-screen bg-[#FAF8F5] text-brand-dark">
+            <a href="#main-content" className="skip-link">
+                Skip to main content
+            </a>
             <Navbar />
-            <main>
+            <main id="main-content">
                 {/* Hero — compact, search-first */}
                 <Hero />
 
@@ -22,9 +25,11 @@ const LandingPage = () => {
                 <GroupBuyingSection />
 
                 {/* ── MEAL BUNDLES ── */}
-                <div className="max-w-7xl mx-auto py-16 px-4">
-                    <FoodBundleSelector isCompact />
-                </div>
+                <section id="bundles" className="py-16 sm:py-20 bg-[#F3F6F3]/80 border-y border-brand-dark/[0.06]">
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <FoodBundleSelector isCompact />
+                    </div>
+                </section>
 
                 {/* ── WHY FARMMERCE ── */}
                 <Features />

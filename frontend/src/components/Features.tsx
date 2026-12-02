@@ -1,81 +1,16 @@
-import React from 'react';
-import { Truck, Sprout, Wallet, ShieldCheck, ChefHat } from 'lucide-react';
+import { ArrowUpRight, ShoppingBag, Users, Sprout } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import SeedMark from './SeedMark';
 
-const features = [
-    {
-        icon: <Sprout className="w-8 h-8 text-brand-dark" />,
-        title: "Nutrient Dense",
-        description: "Harvested hours before delivery to preserve vitamins and minerals. Peak freshness for your health.",
-        color: "bg-brand-light"
-    },
-    {
-        icon: <ShieldCheck className="w-8 h-8 text-brand-dark" />,
-        title: "Verified Traceability",
-        description: "Every item is traceable to its source. Know your farmer, know your food's journey.",
-        color: "bg-brand-pink"
-    },
-    {
-        icon: <ChefHat className="w-8 h-8 text-brand-dark" />,
-        title: "Clean Eating",
-        description: "Zero-chemical standards. We only partner with farms that prioritize natural, healthy growing.",
-        color: "bg-brand-yellow"
-    },
-    {
-        icon: <Wallet className="w-8 h-8 text-brand-dark" />,
-        title: "Transparent Pricing",
-        description: "Save more by buying direct. Quality nutrition shouldn't come with a middleman markup.",
-        color: "bg-brand-peach"
-    },
-    {
-        icon: <Truck className="w-8 h-8 text-brand-dark" />,
-        title: "Swift Logistics",
-        description: "Our optimized routes ensure farm-to-table delivery within 48 hours of harvest.",
-        color: "bg-brand-light"
-    }
+const principles = [
+  { title: 'A market for everyday life.', copy: 'Shop ingredients for your kitchen, a bundle for the household, or supplies for the next growing season.', icon: ShoppingBag },
+  { title: 'People behind the produce.', copy: 'See who is selling each item, with Farmmerce Direct and independent suppliers clearly identified.', icon: Users },
+  { title: 'Room to grow, together.', copy: 'From individual purchases to shared group deals, choose the way of shopping that works for you.', icon: Sprout },
 ];
-
-const Features = () => {
-    return (
-        <section id="how-it-works" className="py-24 bg-white relative overflow-hidden">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-                <div className="text-center mb-16">
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.6 }}
-                    >
-                        <h2 className="text-3xl md:text-5xl font-black text-brand-dark mb-6">Invest in Your Health</h2>
-                        <p className="text-gray-400 text-lg max-w-2xl mx-auto font-medium">
-                            We're redefining the food system with a focus on transparency, nutrition, and direct access to local harvests.
-                        </p>
-                    </motion.div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    {features.map((feature, index) => (
-                        <motion.div
-                            key={index}
-                            initial={{ opacity: 0, y: 20 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.5, delay: index * 0.1 }}
-                            className="p-8 rounded-[2.5rem] bg-white/5 border border-white/10 hover:border-brand-light/30 transition-all duration-300 group hover:shadow-2xl hover:shadow-brand-light/5"
-                        >
-                            <div className={`w-16 h-16 rounded-2xl ${feature.color} flex items-center justify-center mb-6 transform group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300`}>
-                                {feature.icon}
-                            </div>
-                            <h3 className="text-2xl font-black text-white mb-4">{feature.title}</h3>
-                            <p className="text-gray-400 leading-relaxed font-medium">
-                                {feature.description}
-                            </p>
-                        </motion.div>
-                    ))}
-                </div>
-            </div>
-        </section>
-    );
-};
-
-export default Features;
+export default function Features() {
+  return <section id="how-it-works" className="brand-approach"><div className="brand-section-heading"><div><p className="brand-kicker">The Farmmerce approach</p><h2>Closer to the source.<br /><em>Clearer at every step.</em></h2></div><p>A practical marketplace for the people who grow, supply and buy. Thoughtfully connected, from the ground up.</p></div>
+    <div className="brand-principles">{principles.map(({title,copy,icon: Icon},i) => <motion.article key={title} initial={{opacity:0,y:12}} whileInView={{opacity:1,y:0}} viewport={{once:true}} transition={{delay:i*.06,duration:.35}}><span className="principle-number">0{i+1}</span><Icon size={28} strokeWidth={1.2}/><h3>{title}</h3><p>{copy}</p></motion.article>)}</div>
+    <div className="brand-how"><div><SeedMark /><h3>From browsing<br />to your basket.</h3></div><ol><li><span>01</span><div><strong>Find your essentials</strong><p>Browse products, inspect bundle contents or explore a group deal.</p></div></li><li><span>02</span><div><strong>Check the details</strong><p>Review the seller, quantities and price before placing your order.</p></div></li><li><span>03</span><div><strong>Plan the handover</strong><p>Confirm availability and the collection or delivery arrangements offered for your order.</p></div></li></ol><Link to="/market">Explore the market <ArrowUpRight size={20}/></Link></div>
+  </section>;
+}

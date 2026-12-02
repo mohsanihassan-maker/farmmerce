@@ -1,297 +1,328 @@
-import React, { useState } from 'react';
+import ProductImage from '../components/ProductImage';
+import React, { useState, useEffect } from 'react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, CreditCard, Truck, CheckCircle, ShoppingBag } from 'lucide-react';
+import { MapPin, CreditCard, Truck, CheckCircle, ShoppingBag, ArrowLeft, ShieldCheck } from 'lucide-react';
 import Navbar from '../components/Navbar';
-import { API_URL } from '../config';
+import Footer from '../components/Footer';
+import { api } from '../api';
+import DeliveryChoice, { earliestDay, deliveryDayLabel, type Availability } from '../components/DeliveryChoice';
+import { useWorkspaceData } from '../components/workspace/data';
 
-export default function Checkout() {
-    const { items, cartTotal, clearCart } = useCart();
+export interface CheckoutPreviewData { items: {productId:number;quantity:number;product?:any}[]; subtotal:number; availability:Availability; }
+export default function Checkout({ previewData }: { previewData?:CheckoutPreviewData }) {
+    const preview=!!previewData;
+    const cart=useCart();
+    const items=previewData?previewData.items:cart.items;
+    const cartTotal=previewData?previewData.subtotal:cart.cartTotal;
+    const { clearCart }=cart;
     const { user } = useAuth();
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
-
-    const [formData, setFormData] = useState({
-        address: '',
-        city: '',
-        state: '',
-        zip: '',
-        paymentMethod: 'card'
-    });
-
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-        setFormData({ ...formData, [e.target.name]: e.target.value });
-    };
-
+    const [error,setError]=useState('');
+    const [createdOrder,setCreatedOrder]=useState<{id:number;totalAmount:number|string}|null>(null);
+    const [deliveryPreference,setDeliveryPreference]=useState('TOGETHER');
+    const [preferredDate,setPreferredDate]=useState('');
+    const availability=useWorkspaceData<Availability>(`/fulfilment/availability?productIds=${encodeURIComponent(items.map(item=>item.productId).join(','))}`,previewData?.availability);
+    const minimum=earliestDay(availability.data,deliveryPreference);
+    useEffect(()=>{if(preferredDate && minimum && preferredDate<minimum)setPreferredDate('');},[minimum,preferredDate]);
+    useEffect(()=>{if(!preview && items.length===0)navigate('/cart',{replace:true});},[items.length,navigate,preview]);
+    const [formData, setFormData] = useState({ address: '', city: '', state: '', zip: '', paymentMethod: 'card' });
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setFormData({ ...formData, [e.target.name]: e.target.value });
     const handlePlaceOrder = async (e: React.FormEvent) => {
         e.preventDefault();
-        setLoading(true);
-
+        if(preview)return;
+        if(!user){navigate('/login');return;}
+        if(!preferredDate || !availability.data || availability.error){setError('Review product availability and choose your preferred delivery day.');return;}
+        setLoading(true);setError('');
+        let waitingForPayment=false;
         try {
-            if (!user) {
-                navigate('/login');
-                return;
+            if(formData.paymentMethod==='card' && (!(window as any).PaystackPop || !import.meta.env.VITE_PAYSTACK_PUBLIC_KEY))throw new Error('Card payment is currently unavailable. Choose pay on delivery or try again later.');
+            let order=createdOrder;
+            if(!order){
+                const response=await api.post('/orders',{items:items.map(item=>({productId:item.productId,quantity:item.quantity})),shippingAddress:`${formData.address}, ${formData.city}, ${formData.state}`,paymentMethod:formData.paymentMethod,deliveryDate:preferredDate,deliveryPreference});
+                const body=await response.json();
+                if(!response.ok)throw new Error(body.error||'Your order could not be placed.');
+                order=body;setCreatedOrder(body);
             }
-
-            const orderData = {
-                buyerId: user.id || 1,
-                items: items.map(item => ({
-                    productId: item.productId,
-                    quantity: item.quantity
-                })),
-                shippingAddress: `${formData.address}, ${formData.city}, ${formData.state} ${formData.zip}`,
-                paymentMethod: formData.paymentMethod
-            };
-
-            const response = await fetch(`${API_URL}/orders`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(orderData)
-            });
-
-            if (response.ok) {
-                const order = await response.json();
-
-                if (formData.paymentMethod === 'card') {
-                    // Initialize Payment
-                    const payRes = await fetch(`${API_URL}/payments/initialize`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            orderId: order.id,
-                            email: user.email,
-                            amount: cartTotal
-                        })
-                    });
-
-                    const payData = await payRes.json();
-
-                    if (payRes.ok) {
-                        // Real Paystack Integration using Inline JS
-                        const handler = (window as any).PaystackPop.setup({
-                            key: import.meta.env.VITE_PAYSTACK_PUBLIC_KEY, 
-                            email: user.email,
-                            amount: cartTotal * 100, // Convert to Kobo
-                            ref: payData.reference,
-                            callback: async (response: any) => {
-                                // Verify Payment on Backend
-                                const verifyRes = await fetch(`${API_URL}/payments/verify`, {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({
-                                        reference: response.reference,
-                                        orderId: order.id
-                                    })
-                                });
-
-                                if (verifyRes.ok) {
-                                    clearCart();
-                                    alert('Order Placed and Paid Successfully!');
-                                    navigate('/orders');
-                                } else {
-                                    alert('Payment verification failed. Please contact support.');
-                                }
-                            },
-                            onClose: () => {
-                                alert('Transaction was not completed, window closed.');
-                                setLoading(false);
-                            }
-                        });
-                        handler.openIframe();
-                        return; // Wait for callback
-                    } else {
-                        alert(`Payment Init Failed: ${payData.error || 'Unknown error'}`);
-                        return;
-                    }
-                }
-
-                clearCart();
-                alert('Order Placed Successfully!');
-                navigate('/orders');
-            } else {
-                const error = await response.json();
-                alert(`Checkout Failed: ${error.error || 'Unknown error'}`);
+            if(!order)throw new Error('Your order could not be loaded.');
+            if(formData.paymentMethod==='card'){
+                const payRes=await api.post('/payments/initialize',{orderId:order.id,email:user.email,amount:Number(order.totalAmount)});
+                const payData=await payRes.json();
+                if(!payRes.ok)throw new Error(payData.error||'Your order was saved, but payment could not start. Retry payment or review My orders.');
+                const savedOrder=order;
+                const handler=(window as any).PaystackPop.setup({key:import.meta.env.VITE_PAYSTACK_PUBLIC_KEY,email:user.email,amount:Math.round(Number(order.totalAmount)*100),ref:payData.reference,
+                    callback:async(payment:any)=>{try{const verifyRes=await api.post('/payments/verify',{reference:payment.reference,orderId:savedOrder.id});const body=await verifyRes.json();if(!verifyRes.ok)throw new Error(body.error||'Payment could not be confirmed. Review My orders before retrying.');clearCart();navigate('/orders');}catch(err){setError(err instanceof Error?err.message:'Payment could not be confirmed.');}finally{setLoading(false);}},
+                    onClose:()=>{setError('Your order is saved, but payment is unfinished. Retry payment or review My orders.');setLoading(false);}
+                });
+                handler.openIframe();waitingForPayment=true;return;
             }
-        } catch (error) {
-            console.error(error);
-            alert('Network error. Please try again.');
-        } finally {
-            setLoading(false);
-        }
+            clearCart();navigate('/orders');
+        }catch(err){setError(err instanceof Error?err.message:'Your order could not be placed. Please retry.');}
+        finally{if(!waitingForPayment)setLoading(false);}
     };
-
-    if (items.length === 0) {
-        navigate('/cart');
-        return null;
-    }
+    if(!preview && items.length===0)return null;
 
     return (
-        <div className="min-h-screen bg-brand-dark/5 py-12 px-4 sm:px-6 lg:px-8 font-sans">
+        <div className="min-h-screen bg-[#FAF8F5] font-sans flex flex-col">
             <Navbar />
-            <div className="max-w-7xl mx-auto mt-16">
-                <div className="flex items-center gap-4 mb-10">
-                    <button onClick={() => navigate('/cart')} className="p-2 hover:bg-white rounded-full transition-colors text-brand-dark">
-                        <ShoppingBag size={24} />
+            {preview && <div className="checkout-preview-note">Checkout design preview · Sample items · Placing an order is disabled</div>}
+            <main className="brand-commerce-main flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-16">
+                {/* Page Header */}
+                <div className="mb-8">
+                    <button
+                        type="button"
+                        onClick={() => navigate('/cart')}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-dark/60 hover:text-brand-dark mb-2 transition-colors cursor-pointer"
+                    >
+                        <ArrowLeft size={14} />
+                        <span>Back to Basket</span>
                     </button>
-                    <h1 className="text-4xl font-bold text-brand-dark tracking-tight">Checkout</h1>
+                    <h1 className="text-3xl sm:text-4xl font-extrabold text-brand-dark tracking-tight">Checkout</h1>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                     {/* Left Column: Forms */}
-                    <div className="space-y-8">
-                        <form id="checkout-form" onSubmit={handlePlaceOrder} className="space-y-8">
+                    <div className="lg:col-span-7 space-y-6">
+                        {error && <div role="alert" className="ws-error"><p>{error}</p></div>}
+                        {createdOrder && <div className="delivery-saved-order">Order #{createdOrder.id} is saved with your delivery request. Retrying payment will use this order. <a href="/orders">Review My orders</a></div>}
+                        <form id="checkout-form" onSubmit={handlePlaceOrder} className="space-y-6"><fieldset disabled={loading || !!createdOrder} className="space-y-6 min-w-0">
                             {/* Shipping Address */}
-                            <div className="bg-white p-8 rounded-[2.5rem] shadow-xl shadow-brand-dark/5 border border-brand-dark/5">
-                                <h2 className="text-2xl font-bold text-brand-dark mb-8 flex items-center gap-3">
-                                    <div className="p-2 bg-brand-light/30 rounded-xl text-brand-dark">
-                                        <MapPin size={24} />
+                            <div className="bg-white p-6 sm:p-8 rounded-3xl border border-brand-dark/10 shadow-xs">
+                                <div className="flex items-center gap-3 mb-6 pb-4 border-b border-brand-dark/[0.08]">
+                                    <div className="w-10 h-10 bg-brand-light/50 rounded-xl text-brand-dark flex items-center justify-center border border-brand-dark/10">
+                                        <MapPin size={20} />
                                     </div>
-                                    Shipping Details
-                                </h2>
-                                <div className="grid grid-cols-1 gap-6">
                                     <div>
-                                        <label className="block text-sm font-bold text-brand-dark/60 mb-2 ml-1 uppercase tracking-wider">Street Address</label>
+                                        <h2 className="text-lg sm:text-xl font-extrabold text-brand-dark">
+                                            Delivery Address
+                                        </h2>
+                                        <p className="text-xs text-brand-dark/55">
+                                            Where should we dispatch your harvest order?
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-5">
+                                    <div>
+                                        <label
+                                            htmlFor="checkout-address"
+                                            className="block text-xs font-extrabold text-brand-dark/70 mb-1.5 uppercase tracking-wider"
+                                        >
+                                            Street Address
+                                        </label>
                                         <input
+                                            id="checkout-address"
                                             required
                                             type="text"
                                             name="address"
                                             value={formData.address}
                                             onChange={handleChange}
-                                            className="w-full px-5 py-4 bg-gray-50 border border-transparent rounded-2xl focus:bg-white focus:ring-2 focus:ring-brand-light focus:border-brand-dark/10 outline-none transition-all"
-                                            placeholder="123 Farm Lane"
+                                            className="w-full px-4 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 rounded-xl text-sm font-semibold text-brand-dark focus:bg-white focus:border-brand-green outline-none transition-all"
+                                            placeholder="House number, street name, landmark"
                                         />
                                     </div>
-                                    <div className="grid grid-cols-2 gap-6">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-sm font-bold text-brand-dark/60 mb-2 ml-1 uppercase tracking-wider">City</label>
+                                            <label
+                                                htmlFor="checkout-city"
+                                                className="block text-xs font-extrabold text-brand-dark/70 mb-1.5 uppercase tracking-wider"
+                                            >
+                                                City / Town
+                                            </label>
                                             <input
+                                                id="checkout-city"
                                                 required
                                                 type="text"
                                                 name="city"
                                                 value={formData.city}
                                                 onChange={handleChange}
-                                                className="w-full px-5 py-4 bg-gray-50 border border-transparent rounded-2xl focus:bg-white focus:ring-2 focus:ring-brand-light focus:border-brand-dark/10 outline-none transition-all"
-                                                placeholder="Lagos"
+                                                className="w-full px-4 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 rounded-xl text-sm font-semibold text-brand-dark focus:bg-white focus:border-brand-green outline-none transition-all"
+                                                placeholder="Enter city"
                                             />
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-bold text-brand-dark/60 mb-2 ml-1 uppercase tracking-wider">State</label>
+                                            <label
+                                                htmlFor="checkout-state"
+                                                className="block text-xs font-extrabold text-brand-dark/70 mb-1.5 uppercase tracking-wider"
+                                            >
+                                                State
+                                            </label>
                                             <input
+                                                id="checkout-state"
                                                 required
                                                 type="text"
                                                 name="state"
                                                 value={formData.state}
                                                 onChange={handleChange}
-                                                className="w-full px-5 py-4 bg-gray-50 border border-transparent rounded-2xl focus:bg-white focus:ring-2 focus:ring-brand-light focus:border-brand-dark/10 outline-none transition-all"
-                                                placeholder="Lagos"
+                                                className="w-full px-4 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 rounded-xl text-sm font-semibold text-brand-dark focus:bg-white focus:border-brand-green outline-none transition-all"
+                                                placeholder="Enter state"
                                             />
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
+                            <DeliveryChoice data={availability.data} loading={availability.loading} error={availability.error} retry={availability.retry} preference={deliveryPreference} selected={preferredDate} onPreference={setDeliveryPreference} onDate={setPreferredDate}/>
                             {/* Payment Method */}
-                            <div className="bg-white p-8 rounded-[2.5rem] shadow-xl shadow-brand-dark/5 border border-brand-dark/5">
-                                <h2 className="text-2xl font-bold text-brand-dark mb-8 flex items-center gap-3">
-                                    <div className="p-2 bg-brand-yellow/30 rounded-xl text-brand-yellow-dark">
-                                        <CreditCard size={24} />
+                            <div className="bg-white p-6 sm:p-8 rounded-3xl border border-brand-dark/10 shadow-xs">
+                                <div className="flex items-center gap-3 mb-6 pb-4 border-b border-brand-dark/[0.08]">
+                                    <div className="w-10 h-10 bg-brand-yellow/40 rounded-xl text-brand-dark flex items-center justify-center border border-brand-dark/10">
+                                        <CreditCard size={20} />
                                     </div>
-                                    Payment Method
-                                </h2>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <label className={`relative flex flex-col p-6 rounded-3xl cursor-pointer transition-all border-2 ${formData.paymentMethod === 'card' ? 'border-brand-dark bg-brand-dark/5 shadow-inner' : 'border-gray-100 hover:border-brand-light hover:shadow-md'}`}>
+                                    <div>
+                                        <h2 className="text-lg sm:text-xl font-extrabold text-brand-dark">
+                                            Payment Method
+                                        </h2>
+                                        <p className="text-xs text-brand-dark/55">
+                                            Choose how you would like to settle your order
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <label
+                                        onClick={() => setFormData(prev => ({ ...prev, paymentMethod: 'card' }))}
+                                        className={`relative flex flex-col p-5 rounded-2xl cursor-pointer transition-all border-2 ${
+                                            formData.paymentMethod === 'card'
+                                                ? 'border-brand-dark bg-brand-light/20'
+                                                : 'border-brand-dark/10 bg-[#FAF8F5] hover:border-brand-dark/30'
+                                        }`}
+                                    >
                                         <input
                                             type="radio"
                                             name="paymentMethod"
                                             value="card"
                                             checked={formData.paymentMethod === 'card'}
-                                            onChange={handleChange}
-                                            className="absolute top-4 right-4 w-5 h-5 accent-brand-dark"
+                                            onChange={() => setFormData(prev => ({ ...prev, paymentMethod: 'card' }))}
+                                            className="absolute top-4 right-4 w-4 h-4 accent-brand-dark cursor-pointer"
                                         />
-                                        <div className={`mb-4 transition-colors ${formData.paymentMethod === 'card' ? 'text-brand-dark' : 'text-brand-dark/40'}`}><CreditCard size={32} /></div>
-                                        <span className="block font-black text-brand-dark text-lg drop-shadow-sm">Card Payment</span>
-                                        <span className="block text-sm text-gray-400 mt-1 font-medium">Paystack / Flutterwave</span>
+                                        <div className="w-10 h-10 rounded-xl bg-white border border-brand-dark/10 flex items-center justify-center text-brand-dark mb-3">
+                                            <CreditCard size={20} />
+                                        </div>
+                                        <span className="block font-extrabold text-brand-dark text-base">
+                                            Card / Bank Transfer
+                                        </span>
+                                        <span className="block text-xs text-brand-dark/60 mt-0.5 font-medium">
+                                            Pay for your items via Paystack
+                                        </span>
                                     </label>
 
-                                    <label className={`relative flex flex-col p-6 rounded-3xl cursor-pointer transition-all border-2 ${formData.paymentMethod === 'cod' ? 'border-brand-dark bg-brand-dark/5 shadow-inner' : 'border-gray-100 hover:border-brand-light hover:shadow-md'}`}>
+                                    <label
+                                        onClick={() => setFormData(prev => ({ ...prev, paymentMethod: 'cod' }))}
+                                        className={`relative flex flex-col p-5 rounded-2xl cursor-pointer transition-all border-2 ${
+                                            formData.paymentMethod === 'cod'
+                                                ? 'border-brand-dark bg-brand-light/20'
+                                                : 'border-brand-dark/10 bg-[#FAF8F5] hover:border-brand-dark/30'
+                                        }`}
+                                    >
                                         <input
                                             type="radio"
                                             name="paymentMethod"
                                             value="cod"
                                             checked={formData.paymentMethod === 'cod'}
-                                            onChange={handleChange}
-                                            className="absolute top-4 right-4 w-5 h-5 accent-brand-dark"
+                                            onChange={() => setFormData(prev => ({ ...prev, paymentMethod: 'cod' }))}
+                                            className="absolute top-4 right-4 w-4 h-4 accent-brand-dark cursor-pointer"
                                         />
-                                        <div className={`mb-4 transition-colors ${formData.paymentMethod === 'cod' ? 'text-brand-dark' : 'text-brand-dark/40'}`}><Truck size={32} /></div>
-                                        <span className="block font-black text-brand-dark text-lg drop-shadow-sm">Pay on Delivery</span>
-                                        <span className="block text-sm text-gray-400 mt-1 font-medium">Cash or Transfer</span>
+                                        <div className="w-10 h-10 rounded-xl bg-white border border-brand-dark/10 flex items-center justify-center text-brand-dark mb-3">
+                                            <Truck size={20} />
+                                        </div>
+                                        <span className="block font-extrabold text-brand-dark text-base">
+                                            Pay on Delivery
+                                        </span>
+                                        <span className="block text-xs text-brand-dark/60 mt-0.5 font-medium">
+                                            Cash or transfer upon arrival
+                                        </span>
                                     </label>
                                 </div>
                             </div>
-                        </form>
+                        </fieldset></form>
                     </div>
 
                     {/* Right Column: Order Summary */}
-                    <div>
-                        <div className="bg-brand-dark p-8 rounded-[2.5rem] text-white shadow-2xl sticky top-24">
-                            <h2 className="text-2xl font-bold mb-8 flex items-center gap-3">
-                                <ShoppingBag className="text-brand-light" />
-                                Order Summary
+                    <div className="lg:col-span-5">
+                        <div className="bg-brand-dark p-6 sm:p-8 rounded-3xl text-white shadow-xl sticky top-24">
+                            <h2 className="text-lg font-extrabold mb-6 pb-4 border-b border-white/10 flex items-center gap-2.5">
+                                <ShoppingBag size={18} className="text-brand-light" />
+                                <span>Order Summary ({items.length})</span>
                             </h2>
-                            <div className="space-y-6 mb-8 max-h-[300px] overflow-y-auto no-scrollbar pr-2">
+
+                            <div className="space-y-4 mb-6 max-h-[280px] overflow-y-auto custom-scrollbar pr-1">
                                 {items.map((item) => (
-                                    <div key={item.productId} className="flex gap-4">
-                                        <div className="flex-shrink-0 w-16 h-16 bg-white/10 rounded-2xl overflow-hidden p-1">
-                                            <img
-                                                src={item.product?.imageUrl || "https://placehold.co/200"}
+                                    <div key={item.productId} className="flex items-center gap-3.5">
+                                        <div className="flex-shrink-0 w-14 h-14 bg-white/10 rounded-xl overflow-hidden border border-white/10">
+                                            <ProductImage
+                                                src={item.product?.imageUrl}
                                                 alt={item.product?.name}
-                                                className="w-full h-full object-cover rounded-xl"
+                                                className="w-full h-full object-cover"
                                             />
                                         </div>
                                         <div className="flex-1 min-w-0">
-                                            <div className="flex justify-between items-start">
-                                                <h3 className="font-bold text-white truncate">{item.product?.name}</h3>
-                                                <p className="font-bold text-brand-light ml-2">₦{(Number(item.product?.price) * item.quantity).toLocaleString()}</p>
+                                            <div className="flex justify-between items-start gap-2">
+                                                <h3 className="font-bold text-sm text-white truncate">
+                                                    {item.product?.name}
+                                                </h3>
+                                                <p className="font-extrabold text-sm text-brand-light shrink-0">
+                                                    ₦{(Number(item.product?.price) * item.quantity).toLocaleString()}
+                                                </p>
                                             </div>
-                                            <p className="text-gray-400 text-sm">{item.quantity} x ₦{Number(item.product?.price).toLocaleString()}</p>
+                                            <p className="text-white/55 text-xs mt-0.5">
+                                                Qty: {item.quantity} × ₦{Number(item.product?.price).toLocaleString()}
+                                            </p>
                                         </div>
                                     </div>
                                 ))}
                             </div>
 
-                            <div className="border-t border-white/10 pt-6 space-y-4">
-                                <div className="flex justify-between text-gray-400 font-medium">
-                                    <p>Subtotal</p>
-                                    <p>₦{cartTotal.toLocaleString()}</p>
+                            <div className="border-t border-white/10 pt-5 space-y-3 text-sm">
+                                <div className="flex justify-between text-white/70">
+                                    <span>Subtotal</span>
+                                    <span className="font-bold text-white">₦{cartTotal.toLocaleString()}</span>
                                 </div>
-                                <div className="flex justify-between text-gray-400 font-medium">
-                                    <p>Shipping</p>
-                                    <p className="text-brand-light">FREE</p>
+                                <div className="flex justify-between text-white/70">
+                                    <span>Delivery</span>
+                                    <span className="text-brand-light font-bold">To be confirmed</span>
                                 </div>
-                                <div className="flex justify-between text-3xl font-bold text-brand-light border-t border-white/10 pt-6">
-                                    <p>Total</p>
-                                    <p>₦{cartTotal.toLocaleString()}</p>
+                                <div className="flex justify-between items-baseline text-2xl font-extrabold text-brand-light border-t border-white/15 pt-4 mt-2">
+                                    <span className="text-sm font-bold text-white/80">Items total</span>
+                                    <span>₦{cartTotal.toLocaleString()}</span>
                                 </div>
                             </div>
 
+                            <div className="checkout-delivery-summary"><span>{deliveryPreference==='SPLIT'?'Preferred first delivery':'Preferred delivery'}</span><strong>{preferredDate?deliveryDayLabel(preferredDate):'Choose your preferred day'}</strong><small>{deliveryPreference==='SPLIT'?'Separate deliveries allowed':'Everything together'} · Dates confirmed by Farmmerce</small></div>
+                            {!preview && !loading && (availability.error || !preferredDate) && (
+                                <p className="mt-3 text-xs font-semibold text-brand-yellow bg-white/10 border border-white/15 rounded-lg px-3 py-2">
+                                    {availability.error
+                                        ? 'Some basket items need availability confirmation in the form on the left.'
+                                        : 'Select your preferred delivery day on the left to enable checkout.'}
+                                </p>
+                            )}
                             <button
                                 form="checkout-form"
                                 type="submit"
-                                disabled={loading}
-                                className="w-full bg-brand-light text-brand-dark py-5 rounded-2xl font-bold text-xl mt-10 hover:bg-white transition-all transform hover:scale-[1.02] shadow-xl shadow-brand-light/10 disabled:opacity-50 flex items-center justify-center gap-3"
+                                disabled={preview || loading || availability.loading || !!availability.error || !preferredDate}
+                                className="w-full bg-brand-light text-brand-dark py-4 rounded-xl font-extrabold text-sm uppercase tracking-wider mt-4 hover:bg-white transition-all shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                             >
-                                {loading ? 'Processing...' : (
+                                {loading ? (
+                                    'Processing Order…'
+                                ) : (
                                     <>
-                                        <span>Confirm Order</span>
-                                        <CheckCircle size={24} />
+                                        <span>{preview?'Preview · ordering disabled':createdOrder?'Retry payment':'Confirm & place order'}</span>
+                                        <CheckCircle size={18} />
                                     </>
                                 )}
                             </button>
+
+                            <div className="mt-4 flex items-center justify-center gap-2 text-[11px] text-white/55 font-medium">
+                                <ShieldCheck size={14} className="text-brand-light" />
+                                <span>Your preferred day is a request, not a confirmed delivery</span>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            </main>
+            <Footer />
         </div>
     );
 }

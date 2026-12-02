@@ -10,8 +10,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
       manifest: {
-        name: 'Fammerce - Farm to Table',
-        short_name: 'Fammerce',
+        name: 'Farmmerce - Farm to Table',
+        short_name: 'Farmmerce',
         description: 'Connecting you directly with local farmers for fresh produce.',
         theme_color: '#062121',
         icons: [

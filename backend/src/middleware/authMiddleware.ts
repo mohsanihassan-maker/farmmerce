@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
 import { supabase } from '../utils/supabase';
 import prisma from '../utils/prisma';
 
@@ -23,17 +24,15 @@ export const authenticateToken = async (req: AuthRequest, res: Response, next: N
         const { data: { user }, error } = await supabase.auth.getUser(token);
 
         if (user && !error) {
-            // Priority lookup: use supabaseId first, fallback to email
             let localUser = await prisma.user.findUnique({
                 where: { supabaseId: user.id }
             });
 
-            if (!localUser) {
+            if (!localUser && user.email) {
                 localUser = await prisma.user.findUnique({
                     where: { email: user.email }
                 });
                 
-                // Sync supabaseId if found by email but id is missing
                 if (localUser && !localUser.supabaseId) {
                     await prisma.user.update({
                         where: { id: localUser.id },
@@ -52,11 +51,18 @@ export const authenticateToken = async (req: AuthRequest, res: Response, next: N
             }
         }
 
-        // 2. Fallback to custom JWT if necessary (to avoid breaking things during migration)
-        const jwt = require('jsonwebtoken');
-        const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
-        const decoded = jwt.verify(token, JWT_SECRET) as { userId: number; role: string };
-        req.user = decoded;
+        // 2. Fallback to custom JWT only if JWT_SECRET is explicitly configured
+        if (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'fallback_secret') {
+            return res.status(401).json({ error: 'Invalid or expired token.' });
+        }
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] }) as { userId: number; role: string };
+        const account = Number.isSafeInteger(decoded.userId)
+            ? await prisma.user.findUnique({ where: { id: decoded.userId }, select: { id: true, role: true } })
+            : null;
+        if (!account) {
+            return res.status(401).json({ error: 'Invalid or expired token.' });
+        }
+        req.user = { userId: account.id, role: account.role };
         next();
     } catch (error) {
         res.status(403).json({ error: 'Invalid or expired token.' });

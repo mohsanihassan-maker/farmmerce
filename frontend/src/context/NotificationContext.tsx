@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from './AuthContext';
-import { API_URL } from '../config';
+import { api } from '../api';
 
 interface Notification {
     id: number;
@@ -14,6 +14,7 @@ interface Notification {
 interface NotificationContextType {
     notifications: Notification[];
     unreadCount: number;
+    error: string;
     markRead: (id: number) => Promise<void>;
     markAllRead: () => Promise<void>;
     refresh: () => void;
@@ -24,15 +25,18 @@ const NotificationContext = createContext<NotificationContextType | null>(null);
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
     const { user } = useAuth();
     const [notifications, setNotifications] = useState<Notification[]>([]);
+    const [error, setError] = useState('');
+    const requestVersion = useRef(0);
 
     const fetchNotifications = useCallback(() => {
-        if (!user) return;
-        fetch(`${API_URL}/notifications/${user.id}`)
-            .then(res => res.json())
+        const version = ++requestVersion.current;
+        if (!user) { setNotifications([]); setError(''); return; }
+        api.get(`/notifications/${user.id}`)
+            .then(async res => { if (!res.ok) throw new Error('Notifications unavailable.'); return res.json(); })
             .then(data => {
-                if (Array.isArray(data)) setNotifications(data);
+                if (version === requestVersion.current && Array.isArray(data)) { setNotifications(data); setError(''); }
             })
-            .catch(err => console.error('Notification fetch error:', err));
+            .catch(() => { if (version === requestVersion.current) setError('Notifications could not be loaded.'); });
     }, [user]);
 
     // Initial fetch + poll every 30 seconds
@@ -43,20 +47,28 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     }, [fetchNotifications]);
 
     const markRead = async (id: number) => {
-        await fetch(`${API_URL}/notifications/${id}/read`, { method: 'PATCH' });
-        setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+        try {
+            const response = await api.patch(`/notifications/${id}/read`, {});
+            if (!response.ok) throw new Error();
+            setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+            setError('');
+        } catch { setError('The notification was not marked as read. Please retry.'); }
     };
 
     const markAllRead = async () => {
         if (!user) return;
-        await fetch(`${API_URL}/notifications/read-all/${user.id}`, { method: 'PATCH' });
-        setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+        try {
+            const response = await api.patch(`/notifications/read-all/${user.id}`, {});
+            if (!response.ok) throw new Error();
+            setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+            setError('');
+        } catch { setError('Notifications were not marked as read. Please retry.'); }
     };
 
     const unreadCount = notifications.filter(n => !n.read).length;
 
     return (
-        <NotificationContext.Provider value={{ notifications, unreadCount, markRead, markAllRead, refresh: fetchNotifications }}>
+        <NotificationContext.Provider value={{ notifications, unreadCount, error, markRead, markAllRead, refresh: fetchNotifications }}>
             {children}
         </NotificationContext.Provider>
     );

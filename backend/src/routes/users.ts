@@ -1,8 +1,20 @@
 import express from 'express';
-import { PrismaClient } from '@prisma/client';
+import prisma from '../utils/prisma';
+import { AuthRequest } from '../middleware/authMiddleware';
+import { authenticateTraceToken } from '../middleware/traceAuth';
 
 const router = express.Router();
-const prisma = new PrismaClient();
+// Only the redacted supplier profile is public. Account details and edits belong to
+// the signed-in account (or an administrator), irrespective of the URL's user id.
+router.use((req: AuthRequest, res, next) => {
+    if (req.method === 'GET' && /^\/\d+\/profile\/?$/.test(req.path)) return next();
+    authenticateTraceToken(req, res, () => {
+        const requested = Number(req.path.split('/')[1]);
+        if (!Number.isSafeInteger(requested) || requested <= 0) return void res.status(400).json({ error: 'Invalid account.' });
+        if (req.user?.role !== 'ADMIN' && requested !== req.user?.userId) return void res.status(403).json({ error: 'You can only access your own account details.' });
+        next();
+    });
+});
 
 // GET /api/users/:id - Get user profile
 router.get('/:id', async (req, res) => {
@@ -51,14 +63,12 @@ router.put('/:id', async (req, res) => {
                             create: {
                                 farmName: profile.farmName,
                                 location: profile.location,
-                                bio: profile.bio,
-                                applicationStatus: profile.applicationStatus
+                                bio: profile.bio
                             },
                             update: {
                                 farmName: profile.farmName,
                                 location: profile.location,
-                                bio: profile.bio,
-                                applicationStatus: profile.applicationStatus
+                                bio: profile.bio
                             }
                         }
                     }
@@ -153,7 +163,7 @@ router.get('/:id/stats', async (req, res) => {
     }
 });
 
-// GET /api/farmers/:id/profile - Public farmer profile
+// GET /api/users/:id/profile - Public farmer profile
 router.get('/:id/profile', async (req, res) => {
     try {
         const farmerId = parseInt(req.params.id);
@@ -163,11 +173,14 @@ router.get('/:id/profile', async (req, res) => {
             select: {
                 id: true,
                 name: true,
-                profile: true,
+                profile: { select: { farmName: true, location: true, bio: true } },
                 products: {
                     where: { stock: { gt: 0 } },
                     include: {
-                        reviews: { select: { rating: true } }
+                        reviews: {
+                            include: { user: { select: { name: true } } },
+                            orderBy: { createdAt: 'desc' }
+                        }
                     }
                 }
             }
@@ -175,9 +188,10 @@ router.get('/:id/profile', async (req, res) => {
 
         if (!farmer) return res.status(404).json({ error: 'Farmer not found' });
 
-        // Compute per-product avg rating and total reviews for the farmer
+        // Compute per-product avg rating, total reviews, and flatten recent reviews for the farmer profile
         let totalRatings = 0;
         let totalReviews = 0;
+        const recentReviews: any[] = [];
 
         const products = farmer.products.map((p: any) => {
             const avg = p.reviews.length > 0
@@ -185,12 +199,23 @@ router.get('/:id/profile', async (req, res) => {
                 : 0;
             totalRatings += avg * p.reviews.length;
             totalReviews += p.reviews.length;
+            for (const r of p.reviews) {
+                recentReviews.push({
+                    id: r.id,
+                    rating: r.rating,
+                    comment: r.comment,
+                    createdAt: r.createdAt,
+                    productName: p.name,
+                    user: r.user
+                });
+            }
             return { ...p, avgRating: parseFloat(avg.toFixed(1)), reviewCount: p.reviews.length };
         });
 
+        recentReviews.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         const avgRating = totalReviews > 0 ? parseFloat((totalRatings / totalReviews).toFixed(1)) : 0;
 
-        res.json({ ...farmer, products, avgRating, totalReviews });
+        res.json({ ...farmer, products, reviews: recentReviews.slice(0, 10), avgRating, totalReviews });
     } catch (error) {
         console.error('Farmer Profile Error:', error);
         res.status(500).json({ error: 'Failed to fetch farmer profile' });

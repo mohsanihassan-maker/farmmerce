@@ -1,6 +1,6 @@
 {
-    "name": "Fammerce - Farm to Table",
-    "short_name": "Fammerce",
+    "name": "Farmmerce - Farm to Table",
+    "short_name": "Farmmerce",
     "description": "Connecting you directly with local farmers for fresh produce.",
     "start_url": "/",
     "display": "standalone",

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 480 480" fill="none">
+  <defs>
+    <g id="seed">
+      <path d="M12-32C31-26 34-6 23 14C12 36-8 40-22 25C-36 9-24-16-8-27C-1-32 6-34 12-32Z" fill="#d4ffa6" fill-opacity=".2" stroke="#d4ffa6" stroke-width="1.2"/>
+      <path d="M-13 22C-3 13 6-1 6-20" stroke="#d4ffa6" stroke-opacity=".7" stroke-width="1.2" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <use href="#seed" transform="translate(64 70) rotate(-32)"/>
+  <use href="#seed" transform="translate(276 32) rotate(48) scale(.65)"/>
+  <use href="#seed" transform="translate(410 139) rotate(110) scale(1.2)"/>
+  <use href="#seed" transform="translate(195 190) rotate(22) scale(1.35)"/>
+  <use href="#seed" transform="translate(40 302) rotate(145) scale(.75)"/>
+  <use href="#seed" transform="translate(305 341) rotate(-70)"/>
+  <use href="#seed" transform="translate(155 426) rotate(65) scale(.8)"/>
+  <use href="#seed" transform="translate(448 436) rotate(-18) scale(.7)"/>
+  <circle cx="345" cy="228" r="3" fill="#d4ffa6" fill-opacity=".45"/>
+  <circle cx="110" cy="221" r="2" fill="#d4ffa6" fill-opacity=".4"/>
+  <circle cx="235" cy="464" r="2.5" fill="#d4ffa6" fill-opacity=".4"/>
+</svg>

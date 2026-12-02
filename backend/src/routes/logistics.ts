@@ -1,11 +1,11 @@
 import express from 'express';
-import { PrismaClient } from '@prisma/client';
+import prisma from '../utils/prisma';
+import { AuthRequest } from '../middleware/authMiddleware';
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 // GET /api/logistics/available - Get orders ready for pickup (confirmed but unassigned)
-router.get('/available', async (req, res) => {
+router.get('/available', async (req: AuthRequest, res) => {
     try {
         const availableOrders = await prisma.order.findMany({
             where: {
@@ -25,16 +25,16 @@ router.get('/available', async (req, res) => {
 });
 
 // POST /api/logistics/assign/:id - Assign order to current delivery agent
-router.post('/assign/:id', async (req, res) => {
+router.post('/assign/:id', async (req: AuthRequest, res) => {
     try {
         const { id } = req.params;
-        const { agentId } = req.body;
+        const agentId = req.user?.role === 'ADMIN' && req.body.agentId ? Number(req.body.agentId) : req.user!.userId;
 
         const updatedOrder = await prisma.order.update({
             where: { id: Number(id) },
             data: {
-                deliveryAgentId: Number(agentId),
-                status: 'SHIPPED' // Automatically move to SHIPPED when assigned
+                deliveryAgentId: agentId,
+                status: 'SHIPPED'
             }
         });
 
@@ -46,11 +46,14 @@ router.post('/assign/:id', async (req, res) => {
 });
 
 // GET /api/logistics/tasks/:agentId - Get tasks for a specific agent
-router.get('/tasks/:agentId', async (req, res) => {
+router.get('/tasks/:agentId', async (req: AuthRequest, res) => {
     try {
-        const { agentId } = req.params;
+        const requestedAgentId = Number(req.params.agentId);
+        if (req.user?.role !== 'ADMIN' && requestedAgentId !== req.user?.userId) {
+            return res.status(403).json({ error: 'You can only view your own assigned delivery tasks.' });
+        }
         const tasks = await prisma.order.findMany({
-            where: { deliveryAgentId: Number(agentId) },
+            where: { deliveryAgentId: requestedAgentId },
             include: {
                 items: { include: { product: true } },
                 buyer: { select: { name: true, address: true } }
@@ -65,16 +68,26 @@ router.get('/tasks/:agentId', async (req, res) => {
 });
 
 // PUT /api/logistics/tasks/:id/status - Update delivery status
-router.put('/tasks/:id/status', async (req, res) => {
+router.put('/tasks/:id/status', async (req: AuthRequest, res) => {
     try {
         const { id } = req.params;
         const { status, trackingNote } = req.body;
+        const orderId = Number(id);
+
+        const existing = await prisma.order.findUnique({ where: { id: orderId } });
+        if (!existing) return res.status(404).json({ error: 'Task not found' });
+        if (req.user?.role !== 'ADMIN' && existing.deliveryAgentId !== req.user?.userId) {
+            return res.status(403).json({ error: 'You can only update tasks assigned to you.' });
+        }
+        if (status && !['SHIPPED', 'DELIVERED'].includes(status)) {
+            return res.status(400).json({ error: 'Invalid logistics status transition.' });
+        }
 
         const updatedTask = await prisma.order.update({
-            where: { id: Number(id) },
+            where: { id: orderId },
             data: {
-                status,
-                trackingNote
+                ...(status && { status }),
+                ...(trackingNote !== undefined && { trackingNote })
             }
         });
 

@@ -1,5 +1,5 @@
 import express from 'express';
-import { PrismaClient } from '@prisma/client';
+import prisma from '../utils/prisma';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
@@ -7,13 +7,12 @@ import { supabase } from '../utils/supabase';
 
 
 const router = express.Router();
-const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
 
 // Register
 router.post('/register', async (req, res) => {
     try {
-        const { email, password, name, role, phone, address } = req.body;
+        const { email, password, name, phone, address } = req.body;
         const authHeader = req.headers['authorization'];
         const token = authHeader && authHeader.split(' ')[1];
 
@@ -53,7 +52,7 @@ router.post('/register', async (req, res) => {
                 password: hashedPassword,
                 name,
                 supabaseId: supabaseUser?.id, // Link if available
-                role: role || 'BUYER',
+                role: 'BUYER', // Always default public registration to BUYER to prevent privilege escalation
                 phone,
                 address
             }

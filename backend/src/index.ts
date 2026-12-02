@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import { PrismaClient } from '@prisma/client';
+import prisma from './utils/prisma';
 import authRoutes from './routes/auth';
 import productRoutes from './routes/products';
 import orderRoutes from './routes/orders';
@@ -17,38 +17,49 @@ import notificationRoutes from './routes/notifications';
 import reviewRoutes from './routes/reviews';
 import paymentsRoutes from './routes/payments';
 import bundlesRoutes from './routes/bundles';
-import { authenticateToken, authorizeRoles } from './middleware/authMiddleware';
+import workspaceRoutes from './routes/workspace';
+import fulfilmentRoutes from './routes/fulfilment';
+import { authorizeRoles } from './middleware/authMiddleware';
+import { authenticateTraceToken } from './middleware/traceAuth';
 
 
 dotenv.config();
 
 const app = express();
-const prisma = new PrismaClient();
 const port = process.env.PORT || 3001;
 
 app.use(cors());
 app.use(express.json());
+const catalogueAccess: express.RequestHandler = (req, res, next) => {
+    if (req.method === 'GET' || req.method === 'HEAD') return next();
+    // This POST only reads public recipes/products and returns a calculation.
+    // Creating recipes, seeding, editing and deleting remain admin-only.
+    if (req.baseUrl === '/api/recipes' && req.path === '/generate-plan' && req.method === 'POST') return next();
+    authenticateTraceToken(req, res, () => authorizeRoles('ADMIN')(req, res, next));
+};
 
 app.get('/', (req, res) => {
-    res.json({ message: 'Welcome to Fammerce API', status: 'Running' });
+    res.json({ message: 'Welcome to Farmmerce API', status: 'Running' });
 });
 
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
-app.use('/api/orders', authenticateToken, orderRoutes);
+app.use('/api/orders', authenticateTraceToken, orderRoutes);
 app.use('/api/trace', traceRoutes);
-app.use('/api/recipes', recipeRoutes);
-app.use('/api/users', authenticateToken, userRoutes);
-app.use('/api/logistics', logisticsRoutes);
+app.use('/api/workspace', workspaceRoutes);
+app.use('/api/fulfilment', fulfilmentRoutes);
+app.use('/api/recipes', catalogueAccess, recipeRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/logistics', authenticateTraceToken, authorizeRoles('DELIVERY', 'ADMIN'), logisticsRoutes);
 app.use('/api/group-deals', groupDealsRoutes);
-app.use('/api/admin', authenticateToken, authorizeRoles('ADMIN'), adminRoutes);
-app.use('/api/categories', categoryRoutes);
-app.use('/api/settlements', authenticateToken, settlementRoutes);
-app.use('/api/notifications', authenticateToken, notificationRoutes);
+app.use('/api/admin', authenticateTraceToken, authorizeRoles('ADMIN'), adminRoutes);
+app.use('/api/categories', catalogueAccess, categoryRoutes);
+app.use('/api/settlements', authenticateTraceToken, settlementRoutes);
+app.use('/api/notifications', authenticateTraceToken, notificationRoutes);
 app.use('/api/products', reviewRoutes); // nested: /api/products/:id/reviews
-app.use('/api/payments', authenticateToken, paymentsRoutes);
-app.use('/api/bundles', bundlesRoutes);
+app.use('/api/payments', paymentsRoutes);
+app.use('/api/bundles', catalogueAccess, bundlesRoutes);
 
 
 app.listen(port, async () => {

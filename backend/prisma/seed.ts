@@ -360,10 +360,10 @@ async function main() {
             imageUrl: 'https://images.unsplash.com/photo-1627308595229-7830a5c91f9f?ixlib=rb-4.2.1&auto=format&fit=crop&w=800&q=60',
             mealType: 'BREAKFAST',
             ingredients: [
-                { name: 'Beans', keyword: 'Beans', quantity: 0.5 },
+                { name: 'Beans', keyword: 'Beans', quantity: 1 },
                 { name: 'Onions', keyword: 'Onion', quantity: 1 },
                 { name: 'Pepper Mix', keyword: 'Pepper', quantity: 1 },
-                { name: 'Vegetable Oil', keyword: 'Oil', quantity: 0.2 }
+                { name: 'Palm Oil', keyword: 'Oil', quantity: 1 }
             ]
         },
         {
@@ -386,8 +386,8 @@ async function main() {
             imageUrl: 'https://images.unsplash.com/photo-1517673400267-0251440c45dc?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=60',
             mealType: 'BREAKFAST',
             ingredients: [
-                { name: 'Watermelon', keyword: 'Watermelon', quantity: 0.2 },
-                { name: 'Pineapple', keyword: 'Pineapple', quantity: 0.2 }
+                { name: 'Watermelon', keyword: 'Watermelon', quantity: 1 },
+                { name: 'Pineapple', keyword: 'Pineapple', quantity: 1 }
             ]
         },
         {
@@ -415,7 +415,7 @@ async function main() {
                 { name: 'Egusi', keyword: 'Egusi', quantity: 1 },
                 { name: 'Palm Oil', keyword: 'Palm Oil', quantity: 1 },
                 { name: 'Spinach', keyword: 'Spinach', quantity: 1 },
-                { name: 'Crayfish', keyword: 'Crayfish', quantity: 0.5 },
+                { name: 'Crayfish', keyword: 'Crayfish', quantity: 1 },
                 { name: 'Pepper Mix', keyword: 'Pepper', quantity: 1 }
             ]
         },
@@ -427,10 +427,10 @@ async function main() {
             mealType: 'LUNCH',
             ingredients: [
                 { name: 'Garri', keyword: 'Garri', quantity: 2 },
-                { name: 'Egusi', keyword: 'Egusi', quantity: 0.5 },
+                { name: 'Egusi', keyword: 'Egusi', quantity: 1 },
                 { name: 'Spinach', keyword: 'Spinach', quantity: 1 },
                 { name: 'Pepper Mix', keyword: 'Pepper', quantity: 1 },
-                { name: 'Palm Oil', keyword: 'Palm Oil', quantity: 0.2 }
+                { name: 'Palm Oil', keyword: 'Palm Oil', quantity: 1 }
             ]
         },
         {
@@ -440,11 +440,11 @@ async function main() {
             imageUrl: 'https://images.unsplash.com/photo-1543339308-43e59d6b73a6?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=60',
             mealType: 'DINNER',
             ingredients: [
-                { name: 'Beans', keyword: 'Beans', quantity: 0.5 },
-                { name: 'Palm Oil', keyword: 'Palm Oil', quantity: 0.2 },
+                { name: 'Beans', keyword: 'Beans', quantity: 1 },
+                { name: 'Palm Oil', keyword: 'Palm Oil', quantity: 1 },
                 { name: 'Onions', keyword: 'Onion', quantity: 1 },
                 { name: 'Pepper Mix', keyword: 'Pepper', quantity: 1 },
-                { name: 'Crayfish', keyword: 'Crayfish', quantity: 0.2 }
+                { name: 'Crayfish', keyword: 'Crayfish', quantity: 1 }
             ]
         },
         {
@@ -456,8 +456,8 @@ async function main() {
             ingredients: [
                 { name: 'Okra', keyword: 'Okra', quantity: 1 },
                 { name: 'Beef', keyword: 'Beef', quantity: 1 },
-                { name: 'Palm Oil', keyword: 'Palm Oil', quantity: 0.2 },
-                { name: 'Crayfish', keyword: 'Crayfish', quantity: 0.2 },
+                { name: 'Palm Oil', keyword: 'Palm Oil', quantity: 1 },
+                { name: 'Crayfish', keyword: 'Crayfish', quantity: 1 },
                 { name: 'Pepper Mix', keyword: 'Pepper', quantity: 1 }
             ]
         },

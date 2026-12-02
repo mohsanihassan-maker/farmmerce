@@ -1,8 +1,10 @@
+import ProductImage from './ProductImage';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, Timer, ArrowRight, CheckCircle2, X, ShoppingBag, ChevronUp, ChevronDown } from 'lucide-react';
+import { Users, Timer, CheckCircle2, X, ShoppingBag, ChevronUp, ChevronDown, Share2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
+import { api } from '../api';
 
 /**
  * GroupBuyingSection — Seasonal floating panel.
@@ -17,61 +19,82 @@ export default function GroupBuyingSection() {
     const [dismissed, setDismissed] = useState(false);
 
     useEffect(() => {
-        // Check if admin has enabled the floating panel
         fetch(`${API_URL}/group-deals/panel-enabled`)
-            .then(res => res.json())
-            .then(data => {
+            .then((res) => res.json())
+            .then((data) => {
                 setPanelEnabled(data.enabled);
                 if (data.enabled) {
-                    // Fetch active deals
                     fetch(`${API_URL}/group-deals`)
-                        .then(res => res.json())
-                        .then(d => setDeals(d));
+                        .then((res) => res.json())
+                        .then((d) => setDeals(d));
                 }
             })
-            .catch(err => console.error(err))
+            .catch((err) => console.error(err))
             .finally(() => setLoading(false));
     }, []);
 
-    // Don't render if: panel disabled by admin, still loading, no deals, or user dismissed
     if (loading || !panelEnabled || deals.length === 0 || dismissed) return null;
 
     return (
         <AnimatePresence>
-            <motion.div
-                initial={{ opacity: 0, x: 120 }}
+            <motion.aside
+                aria-label="Live Group Buying Deals"
+                initial={{ opacity: 0, x: 80 }}
                 animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 120 }}
-                transition={{ type: 'spring', damping: 22, stiffness: 200, delay: 1.2 }}
-                className="fixed bottom-6 right-6 z-50 w-[340px] max-h-[80vh] flex flex-col"
+                exit={{ opacity: 0, x: 80 }}
+                transition={{ type: 'spring', damping: 24, stiffness: 200, delay: 0.8 }}
+                className="brand-group-panel fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 w-[calc(100vw-2rem)] sm:w-[360px] max-h-[80vh] flex flex-col"
             >
-                {/* Panel Header — always visible */}
+                {/* Panel Header */}
                 <div
-                    onClick={() => setIsOpen(prev => !prev)}
-                    className="flex items-center justify-between bg-brand-dark border border-brand-light/30 rounded-t-3xl px-5 py-4 cursor-pointer select-none shadow-2xl"
-                    style={{
-                        borderBottomLeftRadius: isOpen ? 0 : '1.5rem',
-                        borderBottomRightRadius: isOpen ? 0 : '1.5rem',
-                        borderBottomWidth: isOpen ? 0 : 1
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isOpen}
+                    onClick={() => setIsOpen((prev) => !prev)}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setIsOpen((prev) => !prev);
+                        }
                     }}
+                    className={`flex items-center justify-between bg-brand-dark border border-brand-light/30 px-5 py-4 cursor-pointer select-none shadow-2xl transition-all ${
+                        isOpen ? 'rounded-t-2xl border-b-0' : 'rounded-2xl'
+                    }`}
                 >
                     <div className="flex items-center gap-3">
-                        <div className="w-2 h-2 bg-red-500 rounded-full animate-ping" />
+                        <span className="relative flex h-2.5 w-2.5">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-light opacity-75" />
+                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-brand-light" />
+                        </span>
                         <div>
-                            <p className="text-[10px] font-black text-brand-light uppercase tracking-[0.2em]">Seasonal Offer</p>
-                            <p className="text-white font-black text-sm leading-tight">Group Buy Deals 🔥</p>
+                            <p className="text-[10px] font-extrabold text-brand-light uppercase tracking-wider">
+                                Shared Purchase
+                            </p>
+                            <p className="text-white font-extrabold text-sm leading-tight">
+                                Group Buy Deals
+                            </p>
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
-                        <span className="px-2 py-1 bg-brand-mars/20 border border-brand-mars/40 text-brand-mars text-[10px] font-black rounded-lg uppercase">
-                            {deals.length} Live
+                        <span className="px-2.5 py-1 bg-brand-light/15 border border-brand-light/30 text-brand-light text-[10px] font-extrabold rounded-full uppercase">
+                            {deals.length} offer{deals.length === 1 ? '' : 's'}
                         </span>
-                        <X
-                            size={16}
-                            className="text-gray-500 hover:text-white transition-colors"
-                            onClick={(e) => { e.stopPropagation(); setDismissed(true); }}
-                        />
-                        {isOpen ? <ChevronDown className="w-4 h-4 text-gray-400" /> : <ChevronUp className="w-4 h-4 text-gray-400" />}
+                        <button
+                            type="button"
+                            aria-label="Dismiss group deals panel"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setDismissed(true);
+                            }}
+                            className="p-1 text-white/50 hover:text-white rounded-lg transition-colors"
+                        >
+                            <X size={15} />
+                        </button>
+                        {isOpen ? (
+                            <ChevronDown className="w-4 h-4 text-white/70" />
+                        ) : (
+                            <ChevronUp className="w-4 h-4 text-white/70" />
+                        )}
                     </div>
                 </div>
 
@@ -84,7 +107,7 @@ export default function GroupBuyingSection() {
                             animate={{ opacity: 1, height: 'auto' }}
                             exit={{ opacity: 0, height: 0 }}
                             transition={{ duration: 0.25, ease: 'easeInOut' }}
-                            className="bg-brand-dark border border-brand-light/30 border-t-0 rounded-b-3xl overflow-y-auto shadow-2xl"
+                            className="bg-brand-dark border border-brand-light/30 border-t border-t-white/10 rounded-b-2xl overflow-y-auto custom-scrollbar shadow-2xl"
                             style={{ maxHeight: '60vh' }}
                         >
                             <div className="p-4 space-y-3">
@@ -95,13 +118,13 @@ export default function GroupBuyingSection() {
                         </motion.div>
                     )}
                 </AnimatePresence>
-            </motion.div>
+            </motion.aside>
         </AnimatePresence>
     );
 }
 
 function useCountdown(expiresAt: string) {
-    const [timeLeft, setTimeLeft] = useState<{ h: number, m: number, s: number } | null>(null);
+    const [timeLeft, setTimeLeft] = useState<{ h: number; m: number; s: number } | null>(null);
 
     useEffect(() => {
         const calculate = () => {
@@ -110,7 +133,7 @@ function useCountdown(expiresAt: string) {
             return {
                 h: Math.floor(diff / (1000 * 60 * 60)),
                 m: Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60)),
-                s: Math.floor((diff % (1000 * 60)) / 1000)
+                s: Math.floor((diff % (1000 * 60)) / 1000),
             };
         };
 
@@ -127,123 +150,161 @@ function useCountdown(expiresAt: string) {
     return timeLeft;
 }
 
-function FloatingDealCard({ deal, index }: { deal: any, index: number }) {
+function FloatingDealCard({ deal, index }: { deal: any; index: number }) {
     const activeGroup = deal.groups?.[0];
     const memberCount = activeGroup?.members?.length || 0;
     const progress = Math.min((memberCount / deal.minParticipants) * 100, 100);
     const isSuccess = activeGroup?.status === 'SUCCESS';
-    const countdown = useCountdown(activeGroup?.expiresAt || new Date(Date.now() + deal.durationHours * 3600000).toISOString());
+    const countdown = useCountdown(
+        activeGroup?.expiresAt || new Date(Date.now() + deal.durationHours * 3600000).toISOString()
+    );
 
     const [loadingAction, setLoadingAction] = useState(false);
+    const [feedback, setFeedback] = useState('');
     const { user } = useAuth();
 
     const handleAction = async () => {
-        if (!user) { alert('Please login to participate in group deals!'); return; }
+        if (!user) {
+            setFeedback('Please sign in to participate in group deals.');
+            return;
+        }
         setLoadingAction(true);
+        setFeedback('');
         try {
-            const res = await fetch(
+            const res = await api.post(
                 activeGroup
-                    ? `${API_URL}/group-deals/groups/${activeGroup.id}/join`
-                    : `${API_URL}/group-deals/${deal.id}/start`,
-                {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ userId: user.id })
-                }
+                    ? `/group-deals/groups/${activeGroup.id}/join`
+                    : `/group-deals/${deal.id}/start`,
+                { userId: user.id }
             );
 
             if (res.ok) {
-                alert(activeGroup ? 'Successfully joined the group!' : 'Group started! Invite your friends.');
-                window.location.reload();
+                setFeedback(activeGroup ? 'Joined group! Check My Group Buys in your dashboard.' : 'Group started! Share with friends.');
             } else {
                 const err = await res.json();
-                alert(err.error || 'Failed to complete action');
+                setFeedback(err.error || 'Could not join group deal.');
             }
         } catch (error) {
             console.error(error);
+            setFeedback('Network error. Please retry.');
         } finally {
             setLoadingAction(false);
         }
     };
 
     const handleWhatsAppShare = () => {
-        const text = `Hey! Join my group buy for "${deal.title}" on Fammerce for just ₦${deal.discountPrice.toLocaleString()}! We need ${deal.minParticipants - memberCount} more people. Join here: ${window.location.origin}/market`;
+        const text = `Hey! Join my group buy for "${deal.title}" on Farmmerce for just ₦${deal.discountPrice.toLocaleString()}! We need ${deal.minParticipants - memberCount} more people. Join here: ${window.location.origin}/market`;
         window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
     };
 
     return (
         <motion.div
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
-            className={`bg-white/5 border ${activeGroup ? 'border-brand-mars/50' : 'border-white/10'} rounded-2xl overflow-hidden`}
+            transition={{ delay: index * 0.08 }}
+            className={`brand-deal-card bg-white/[0.06] border ${
+                activeGroup ? 'border-brand-light/40' : 'border-white/12'
+            } rounded-2xl overflow-hidden`}
         >
             {/* Product image strip */}
-            <div className="relative h-28 overflow-hidden">
-                <img
-                    src={deal.imageUrl || deal.product.imageUrl}
+            <div className="relative h-28 overflow-hidden bg-black/20">
+                <ProductImage
+                    src={deal.imageUrl || deal.product?.imageUrl}
                     alt={deal.title}
                     className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-gray-900/80 to-transparent" />
-                <div className="absolute bottom-2 left-3 right-3 flex items-end justify-between">
-                    <p className="text-white font-black text-sm leading-tight line-clamp-1">{deal.title}</p>
-                    <span className="bg-brand-mars text-white px-2 py-0.5 rounded-lg font-black text-[10px] shrink-0 ml-2">
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+                <div className="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2">
+                    <p className="text-white font-extrabold text-sm leading-tight line-clamp-1">{deal.title}</p>
+                    <span className="bg-brand-light text-brand-dark px-2 py-0.5 rounded-md font-extrabold text-[10px] shrink-0">
                         SAVE ₦{(deal.originalPrice - deal.discountPrice).toLocaleString()}
                     </span>
                 </div>
             </div>
 
-            <div className="p-3 space-y-3">
+            <div className="p-3.5 space-y-3">
                 {/* Price row */}
-                <div className="flex items-center gap-2">
-                    <span className="text-brand-light font-black text-lg">₦{Number(deal.discountPrice).toLocaleString()}</span>
-                    <span className="text-gray-500 text-xs line-through">₦{Number(deal.originalPrice).toLocaleString()}</span>
+                <p className="deal-price-label">Group price per participant</p>
+                <div className="flex items-baseline gap-2">
+                    <span className="text-brand-light font-extrabold text-lg">
+                        ₦{Number(deal.discountPrice).toLocaleString()}
+                    </span>
+                    <span className="text-white/45 text-xs line-through">
+                        ₦{Number(deal.originalPrice).toLocaleString()}
+                    </span>
                 </div>
 
                 {/* Progress */}
                 <div>
-                    <div className="flex items-center justify-between mb-1">
-                        <div className="flex items-center gap-1 text-brand-yellow text-[10px] font-black uppercase">
-                            <Users className="w-3 h-3" />
-                            {memberCount}/{deal.minParticipants} Joined
+                    <div className="flex items-center justify-between mb-1.5">
+                        <div className="flex items-center gap-1.5 text-brand-yellow text-[11px] font-bold">
+                            <Users className="w-3.5 h-3.5" />
+                            <span>
+                                {memberCount}/{deal.minParticipants} Joined
+                            </span>
                         </div>
-                        <div className="flex items-center gap-1 text-gray-500 text-[10px] font-bold">
-                            <Timer className="w-3 h-3" />
-                            {countdown ? `${String(countdown.h).padStart(2, '0')}:${String(countdown.m).padStart(2, '0')}:${String(countdown.s).padStart(2, '0')}` : 'Expired'}
+                        <div className="flex items-center gap-1 text-white/60 text-[11px] font-semibold">
+                            <Timer className="w-3.5 h-3.5" />
+                            <span>
+                                {countdown
+                                    ? `${String(countdown.h).padStart(2, '0')}:${String(countdown.m).padStart(2, '0')}:${String(countdown.s).padStart(2, '0')}`
+                                    : 'Expired'}
+                            </span>
                         </div>
                     </div>
                     <div className="h-2 w-full bg-white/10 rounded-full overflow-hidden">
                         <motion.div
                             initial={{ width: 0 }}
                             animate={{ width: `${progress}%` }}
-                            transition={{ duration: 0.8, ease: 'easeOut' }}
-                            className={`h-full rounded-full ${isSuccess ? 'bg-green-400' : 'bg-brand-yellow'}`}
+                            transition={{ duration: 0.7, ease: 'easeOut' }}
+                            className={`h-full rounded-full ${isSuccess ? 'bg-brand-green' : 'bg-brand-light'}`}
                         />
                     </div>
                 </div>
 
                 {/* Actions */}
+                {feedback && (
+                    <p role="status" className="text-[11px] font-bold text-brand-dark bg-brand-light/40 px-2.5 py-1.5 rounded-lg">
+                        {feedback}
+                    </p>
+                )}
                 {isSuccess ? (
-                    <div className="flex items-center justify-center gap-2 py-2 bg-green-500/10 border border-green-500/20 text-green-400 rounded-xl text-[10px] font-black uppercase tracking-widest">
-                        <CheckCircle2 className="w-3 h-3" />
-                        Deal Unlocked!
+                    <div className="flex items-center justify-center gap-2 py-2.5 bg-brand-green/20 border border-brand-green/40 text-brand-light rounded-xl text-xs font-extrabold uppercase tracking-wider">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Deal Unlocked</span>
                     </div>
                 ) : (
                     <div className="flex gap-2">
                         <button
+                            type="button"
                             onClick={handleAction}
                             disabled={loadingAction || !countdown}
-                            className={`flex-1 py-2.5 rounded-xl font-black uppercase tracking-widest text-[10px] transition-all flex items-center justify-center gap-1 ${!countdown ? 'bg-gray-800 text-gray-500 cursor-not-allowed' : 'bg-brand-light text-brand-dark hover:bg-white'}`}
+                            className={`flex-1 py-2.5 rounded-xl font-extrabold uppercase tracking-wider text-[11px] transition-all flex items-center justify-center gap-1.5 ${
+                                !countdown
+                                    ? 'bg-white/10 text-white/40 cursor-not-allowed'
+                                    : 'bg-brand-light text-brand-dark hover:bg-white cursor-pointer'
+                            }`}
                         >
-                            <ShoppingBag className="w-3 h-3" />
-                            {loadingAction ? 'Wait...' : !countdown ? 'Expired' : memberCount > 0 ? 'Join Group' : 'Start Group'}
+                            <ShoppingBag className="w-3.5 h-3.5" />
+                            <span>
+                                {loadingAction
+                                    ? 'Please wait…'
+                                    : !countdown
+                                      ? 'Expired'
+                                      : memberCount > 0
+                                        ? 'Join Group'
+                                        : 'Start Group'}
+                            </span>
                         </button>
                         <button
+                            type="button"
                             onClick={handleWhatsAppShare}
-                            className="px-3 py-2.5 bg-[#25D366]/10 border border-[#25D366]/20 text-[#25D366] rounded-xl font-black text-[10px] hover:bg-[#25D366] hover:text-white transition-all"
+                            aria-label="Share group deal on WhatsApp"
+                            title="Share on WhatsApp"
+                            className="px-3 py-2.5 bg-white/10 border border-white/15 text-white rounded-xl font-extrabold text-[11px] hover:bg-[#25D366] hover:border-[#25D366] transition-all flex items-center gap-1 cursor-pointer"
                         >
-                            WA
+                            <Share2 size={13} />
+                            <span>Share</span>
                         </button>
                     </div>
                 )}

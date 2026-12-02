@@ -1,132 +1,185 @@
+import ProductImage from '../components/ProductImage';
 import { useCart } from '../context/CartContext';
-import { useAuth } from '../context/AuthContext';
-import { Trash2, ShoppingBag } from 'lucide-react';
+import { Trash2, ShoppingBag, ArrowRight, ArrowLeft, Sprout, Plus, Minus } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
-import { API_URL } from '../config';
+import Footer from '../components/Footer';
 
 export default function Cart() {
-    const { items, removeFromCart, cartTotal, clearCart } = useCart();
-    const { user } = useAuth();
+    const { items, removeFromCart, updateQuantity, cartTotal, itemCount } = useCart();
     const navigate = useNavigate();
-
-    const handleCheckout = async () => {
-        try {
-            if (items.length === 0) return;
-
-            if (!user) {
-                // Redirect to login if not authenticated
-                navigate('/login');
-                return;
-            }
-
-            const orderData = {
-                buyerId: user.id || 1, // Fallback to 1 only if user.id is missing (shouldn't happen if logged in)
-                items: items.map(item => ({
-                    productId: item.productId,
-                    quantity: item.quantity
-                }))
-            };
-
-            const response = await fetch(`${API_URL}/orders`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(orderData)
-            });
-
-            if (response.ok) {
-                alert('Order Placed Successfully! Fresh food is on the way.');
-                clearCart();
-                navigate('/dashboard');
-            } else {
-                const error = await response.json();
-                alert(`Checkout Failed: ${error.error}`);
-            }
-        } catch (error) {
-            console.error(error);
-            alert('Checkout failed due to network error.');
-        }
-    };
 
     if (items.length === 0) {
         return (
-            <div className="flex flex-col min-h-screen bg-brand-dark/5 font-sans pb-16">
+            <div className="flex flex-col min-h-screen bg-[#FAF8F5] font-sans">
                 <Navbar />
-                <div className="flex-1 flex items-center justify-center pt-24 px-4">
-                    <div className="bg-white p-12 md:p-16 rounded-[3rem] shadow-2xl shadow-brand-dark/5 border border-brand-dark/5 flex flex-col items-center text-center max-w-lg w-full">
-                        <div className="w-24 h-24 bg-brand-light/30 rounded-full flex items-center justify-center mb-6 shadow-inner">
-                            <ShoppingBag className="h-10 w-10 text-brand-dark" />
+                <main className="brand-commerce-main flex-1 flex items-center justify-center pt-28 pb-16 px-4">
+                    <div className="bg-white p-10 sm:p-14 rounded-3xl shadow-sm border border-brand-dark/10 flex flex-col items-center text-center max-w-lg w-full">
+                        <div className="w-20 h-20 bg-brand-light/40 rounded-2xl flex items-center justify-center mb-5 border border-brand-dark/10">
+                            <ShoppingBag className="h-9 w-9 text-brand-dark" />
                         </div>
-                        <h2 className="text-3xl font-black text-brand-dark mb-2 tracking-tight">Your Cart is Empty</h2>
-                        <p className="text-gray-500 font-medium mb-8">Looks like you haven't added any fresh farm produce yet.</p>
-                        <Link to="/dashboard" className="px-8 py-4 bg-brand-dark text-white rounded-2xl font-black shadow-xl hover:shadow-2xl hover:bg-black hover:-translate-y-1 transition-all duration-300 uppercase tracking-widest text-xs">
-                            Explore Fresh Market
+                        <h1 className="text-2xl sm:text-3xl font-extrabold text-brand-dark mb-2 tracking-tight">
+                            Your Basket is Empty
+                        </h1>
+                        <p className="text-brand-dark/60 text-sm sm:text-base mb-8 max-w-sm">
+                            Browse fresh produce, agricultural inputs, livestock, or family bundles to start building your order.
+                        </p>
+                        <Link
+                            to="/market"
+                            className="inline-flex items-center gap-2 px-7 py-3.5 bg-brand-dark text-brand-light rounded-xl font-extrabold hover:bg-brand-green hover:text-white transition-all uppercase tracking-wider text-xs shadow-sm"
+                        >
+                            <span>Explore Marketplace</span>
+                            <ArrowRight size={15} />
                         </Link>
                     </div>
-                </div>
+                </main>
+                <Footer />
             </div>
         );
     }
 
     return (
-        <div className="bg-brand-dark/5 min-h-screen font-sans py-16">
+        <div className="bg-[#FAF8F5] min-h-screen font-sans flex flex-col">
             <Navbar />
-            <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
-                <div className="flex items-center justify-between mb-8">
-                    <h1 className="text-4xl font-black text-brand-dark tracking-tight">Your Cart</h1>
-                    <span className="bg-brand-light text-brand-dark px-4 py-1.5 rounded-full font-bold text-sm border border-brand-dark/10">
-                        {items.length} {items.length === 1 ? 'Item' : 'Items'}
-                    </span>
-                </div>
-
-                <div className="bg-white shadow-xl shadow-brand-dark/5 rounded-3xl overflow-hidden border border-brand-dark/5">
-                    <ul className="divide-y divide-gray-100">
-                        {items.map((item) => (
-                            <li key={item.productId} className="px-8 py-6 flex items-center hover:bg-gray-50 transition-colors">
-                                <div className="flex-shrink-0 h-24 w-24 bg-gray-100 rounded-2xl overflow-hidden border border-gray-100 p-1">
-                                    <img src={item.product?.imageUrl || "https://placehold.co/200"} alt="" className="h-full w-full object-cover rounded-xl" />
-                                </div>
-                                <div className="ml-6 flex-1">
-                                    <h3 className="text-xl font-bold text-brand-dark">{item.product?.name}</h3>
-                                    <p className="text-sm text-gray-400 mt-1">
-                                        <span className="font-medium text-brand-dark/60">₦{Number(item.product?.price).toLocaleString()}</span>
-                                        <span className="mx-2">/</span>
-                                        <span>{item.product?.unit}</span>
-                                    </p>
-                                </div>
-                                <div className="ml-4 px-3 py-1 bg-brand-light/30 text-brand-dark rounded-lg font-bold text-sm">
-                                    Qty: {item.quantity}
-                                </div>
-                                <div className="ml-8 text-xl font-bold text-brand-dark">
-                                    ₦{(Number(item.product?.price) * item.quantity).toLocaleString()}
-                                </div>
-                                <div className="ml-6">
-                                    <button
-                                        onClick={() => removeFromCart(item.productId)}
-                                        className="p-2 text-gray-300 hover:text-brand-red hover:bg-red-50 rounded-xl transition-all"
-                                    >
-                                        <Trash2 className="h-5 w-5" />
-                                    </button>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-
-                    <div className="p-8 bg-brand-dark text-white">
-                        <div className="flex justify-between items-center mb-6">
-                            <span className="text-gray-400 font-medium">Order Total</span>
-                            <span className="text-3xl font-bold text-brand-light">₦{cartTotal.toLocaleString()}</span>
-                        </div>
-                        <button
-                            onClick={() => navigate('/checkout')}
-                            className="w-full bg-brand-light text-brand-dark py-4 rounded-2xl font-bold text-xl hover:bg-white transition-all transform hover:scale-[1.02] shadow-lg shadow-brand-light/20 flex items-center justify-center gap-3"
+            <main className="brand-commerce-main flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-16">
+                {/* Page Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+                    <div>
+                        <Link
+                            to="/market"
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-dark/60 hover:text-brand-dark mb-2 transition-colors"
                         >
-                            <span>Proceed to Checkout</span>
-                            <ShoppingBag className="w-5 h-5" />
-                        </button>
+                            <ArrowLeft size={14} />
+                            <span>Continue Shopping</span>
+                        </Link>
+                        <h1 className="text-3xl sm:text-4xl font-extrabold text-brand-dark tracking-tight">
+                            Shopping Basket
+                        </h1>
+                    </div>
+                    <div className="flex items-center gap-3 self-start sm:self-end">
+                        <span className="bg-brand-light text-brand-dark px-3.5 py-1.5 rounded-full font-extrabold text-xs border border-brand-dark/15">
+                            {itemCount} {itemCount === 1 ? 'Unit' : 'Units'} ({items.length} {items.length === 1 ? 'product' : 'products'})
+                        </span>
                     </div>
                 </div>
-            </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                    {/* Basket Items List */}
+                    <div className="lg:col-span-8 bg-white rounded-3xl overflow-hidden border border-brand-dark/10 shadow-xs">
+                        <ul className="divide-y divide-brand-dark/[0.08]">
+                            {items.map((item) => (
+                                <li
+                                    key={item.productId}
+                                    className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#FAF8F5]/60 transition-colors"
+                                >
+                                    <div className="flex items-center gap-4 min-w-0">
+                                        <div className="flex-shrink-0 h-20 w-20 bg-[#F3F6F3] rounded-2xl overflow-hidden border border-brand-dark/10">
+                                            <ProductImage
+                                                src={item.product?.imageUrl || 'https://placehold.co/200'}
+                                                alt={item.product?.name || ''}
+                                                className="h-full w-full object-cover"
+                                            />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            {item.product?.farmer?.name && (
+                                                <p className="text-[11px] font-bold text-brand-green flex items-center gap-1 mb-0.5">
+                                                    <Sprout size={11} />
+                                                    <span>{item.product.farmer.name}</span>
+                                                </p>
+                                            )}
+                                            <h3 className="text-base sm:text-lg font-extrabold text-brand-dark truncate">
+                                                {item.product?.name}
+                                            </h3>
+                                            <p className="text-xs text-brand-dark/55 font-semibold mt-0.5">
+                                                <span>₦{Number(item.product?.price).toLocaleString()}</span>
+                                                {item.product?.unit && (
+                                                    <>
+                                                        <span className="mx-1.5">/</span>
+                                                        <span>{item.product.unit}</span>
+                                                    </>
+                                                )}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 pt-3 sm:pt-0 border-t sm:border-t-0 border-brand-dark/[0.06]">
+                                        <div className="inline-flex items-center bg-[#FAF8F5] text-brand-dark rounded-xl border border-brand-dark/15 overflow-hidden">
+                                            <button
+                                                type="button"
+                                                aria-label={`Decrease quantity of ${item.product?.name}`}
+                                                onClick={() => updateQuantity(item.productId, item.quantity - 1)}
+                                                className="px-2.5 py-1.5 hover:bg-brand-dark/10 transition-colors cursor-pointer"
+                                            >
+                                                <Minus className="h-3.5 w-3.5" />
+                                            </button>
+                                            <span className="px-3 py-1 font-extrabold text-xs min-w-[2.25rem] text-center" aria-live="polite">
+                                                {item.quantity}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                aria-label={`Increase quantity of ${item.product?.name}`}
+                                                disabled={item.product?.stock !== undefined && item.quantity >= Number(item.product.stock)}
+                                                onClick={() => updateQuantity(item.productId, item.quantity + 1)}
+                                                className="px-2.5 py-1.5 hover:bg-brand-dark/10 disabled:opacity-40 transition-colors cursor-pointer"
+                                            >
+                                                <Plus className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+                                        <div className="text-base sm:text-lg font-extrabold text-brand-dark min-w-[90px] text-right">
+                                            ₦{(Number(item.product?.price) * item.quantity).toLocaleString()}
+                                        </div>
+                                        <button
+                                            type="button"
+                                            aria-label={`Remove ${item.product?.name} from basket`}
+                                            onClick={() => removeFromCart(item.productId)}
+                                            className="p-2 text-brand-dark/40 hover:text-brand-red hover:bg-red-50 rounded-xl transition-all cursor-pointer"
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+
+                    {/* Summary Card */}
+                    <div className="lg:col-span-4">
+                        <div className="bg-brand-dark text-white p-6 sm:p-7 rounded-3xl shadow-xl sticky top-24 border border-brand-dark">
+                            <h2 className="text-lg font-extrabold text-white mb-5 pb-4 border-b border-white/10">
+                                Basket Summary
+                            </h2>
+
+                            <div className="space-y-3 text-sm mb-6">
+                                <div className="flex justify-between text-white/70">
+                                    <span>Items ({itemCount} {itemCount === 1 ? 'unit' : 'units'})</span>
+                                    <span className="font-bold text-white">₦{cartTotal.toLocaleString()}</span>
+                                </div>
+                                <div className="flex justify-between text-white/70">
+                                    <span>Fulfillment</span>
+                                    <span className="text-xs font-bold text-brand-light">Calculated at checkout</span>
+                                </div>
+                            </div>
+
+                            <div className="flex justify-between items-baseline py-4 border-t border-white/15 mb-6">
+                                <span className="text-sm font-bold text-white/80">Order Total</span>
+                                <span className="text-2xl sm:text-3xl font-extrabold text-brand-light">
+                                    ₦{cartTotal.toLocaleString()}
+                                </span>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => navigate('/checkout')}
+                                className="w-full bg-brand-light text-brand-dark py-4 rounded-xl font-extrabold text-sm uppercase tracking-wider hover:bg-white transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                                <span>Proceed to Checkout</span>
+                                <ArrowRight className="w-4 h-4" />
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+            <Footer />
         </div>
     );
 }

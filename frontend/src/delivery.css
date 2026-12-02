@@ -1,0 +1,89 @@
+.delivery-choice { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 28px; }
+.delivery-section-title,.delivery-plan-heading { display:flex; align-items:center; gap:13px; margin-bottom:23px; }
+.delivery-section-title > span { background:var(--sage); border-radius:50%; padding:12px; }
+.delivery-section-title h2 { font-size:21px; font-weight:550; }
+.delivery-section-title p,.delivery-plan-heading p { font-size:12px; line-height:1.8; color:var(--muted); margin-top:5px; }
+.delivery-preferences { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.delivery-preferences label { border:1px solid var(--line); background:#f7f8ee; padding:20px; border-radius:8px; position:relative; cursor:pointer; min-width:0; }
+.delivery-preferences label.is-selected { border:2px solid #557344; padding:19px; background:#edf2df; }
+.delivery-preferences input { position:absolute; top:17px; right:16px; accent-color:var(--ink); width:17px; height:17px; }
+.delivery-preferences strong { display:block; font-size:13px; line-height:1.6; margin-top:18px; padding-right:10px; }
+.delivery-preferences small { display:block; color:var(--muted); font-size:11px; line-height:1.8; margin-top:6px; }
+.delivery-availability { margin:23px 0; padding:18px 0; border-block:1px solid var(--line); }
+.delivery-availability h3 { font-size:12px; font-weight:650; margin-bottom:15px; }
+.delivery-availability > div { display:flex; justify-content:space-between; gap:15px; align-items:start; margin:13px 0; font-size:11px; line-height:1.8; }
+.delivery-availability strong { font-size:11px; font-weight:550; text-align:right; flex-shrink:0; max-width:52%; }
+.delivery-availability p,.delivery-helper { font-size:11px; color:var(--muted); line-height:1.9; margin-top:15px; }
+.delivery-date-field { display:flex; flex-direction:column; gap:11px; font-size:12px; font-weight:600; }
+.delivery-date-field input { width:100%; max-width:300px; padding:13px; border:1px solid #bbc9ad; border-radius:6px; background:var(--surface); color:var(--ink); font-size:15px; min-height:48px; }
+.checkout-delivery-summary { margin-top:22px; padding-top:18px; border-top:1px solid #ffffff26; display:flex; flex-direction:column; gap:8px; }
+.checkout-delivery-summary > span { font-size:11px; color:#d2dec6; }
+.checkout-delivery-summary > strong { font-size:17px; font-weight:550; color:#f0f2e4; }
+.checkout-delivery-summary > small { font-size:10px; color:#c4d4b8; line-height:1.8; }
+.checkout-preview-note,.delivery-saved-order { background:#f0e8cf; padding:14px 5%; font-size:12px; line-height:1.8; color:#6a5b31; }
+.delivery-saved-order { padding:18px; border-radius:8px; margin-bottom:20px; }
+.delivery-saved-order a { text-decoration:underline; text-underline-offset:3px; }
+.delivery-plan { border-top:1px solid var(--line); padding-top:25px; margin-top:25px; margin-bottom:24px; }
+.delivery-plan-heading { margin-bottom:20px; flex-wrap:wrap; }
+.delivery-plan-heading > div { flex:1; }
+.delivery-plan-heading h3 { font-size:20px; font-weight:500; }
+.delivery-request-summary { display:flex; flex-wrap:wrap; gap:8px 15px; align-items:center; background:#eef2e5; border:1px solid var(--line); padding:16px; border-radius:6px; margin-bottom:18px; }
+.delivery-request-summary span { font-size:10px; color:var(--muted); }
+.delivery-request-summary strong { font-size:12px; font-weight:550; }
+.delivery-request-summary small { flex-basis:100%; font-size:10px; color:var(--muted); }
+.delivery-product-settings { margin-bottom:20px; border:1px solid var(--line); padding:16px; border-radius:7px; }
+.delivery-product-settings summary { cursor:pointer; font-size:12px; font-weight:600; }
+.delivery-product-settings > p { font-size:11px; color:var(--muted); line-height:1.8; margin:14px 0; }
+.delivery-product-row { display:flex; flex-wrap:wrap; align-items:end; gap:12px; padding:14px 0; border-top:1px solid var(--line); }
+.delivery-product-row > label { display:flex; flex-direction:column; gap:9px; flex:1; font-size:11px; }
+.delivery-product-row input { max-width:230px; border:1px solid #c8d3ba; border-radius:5px; padding:10px; background:var(--surface); font-size:13px; }
+.delivery-product-row > p { flex-basis:100%; }
+.delivery-cards { display:flex; flex-direction:column; gap:14px; }
+.delivery-card { border:1px solid var(--line); border-radius:8px; padding:21px; background:var(--surface); }
+.delivery-card-cancelled { background:#f2eee7; color:#776e62; }
+.delivery-card-top { display:flex; gap:12px; align-items:center; }
+.delivery-card-top > div { flex:1; }
+.delivery-card-top h4 { font-size:17px; font-weight:550; line-height:1.7; }
+.delivery-card-top p { font-size:11px; color:var(--muted); margin-top:3px; }
+.delivery-card ul { margin-top:17px; border-top:1px solid var(--line); }
+.delivery-card li,.delivery-remaining p { display:flex; justify-content:space-between; gap:14px; font-size:11px; line-height:1.8; padding:12px 0; border-bottom:1px solid var(--line); }
+.delivery-card li strong,.delivery-remaining strong { font-weight:550; flex-shrink:0; }
+.delivery-customer-note { padding:13px; background:#eef1e5; font-size:11px; line-height:1.8; white-space:pre-wrap; overflow-wrap:anywhere; margin-top:17px; border-radius:5px; }
+.delivery-card-actions { display:flex; gap:9px; flex-wrap:wrap; margin-top:17px; }
+.delivery-unscheduled { padding:20px; background:#f0f2e8; border:1px dashed #c5d0b9; border-radius:7px; font-size:12px; line-height:1.9; color:var(--muted); }
+.delivery-remaining { margin-top:20px; padding:18px; border:1px dashed #d6d6bd; border-radius:6px; }
+.delivery-remaining h4 { font-size:12px; font-weight:600; margin-bottom:8px; }
+.delivery-schedule-form { background:#f0f4e5; border:1px solid #c3d1b2; border-radius:8px; padding:22px; margin-bottom:22px; }
+.delivery-schedule-form h4 { font-size:17px; font-weight:550; }
+.delivery-schedule-form > p { color:var(--muted); font-size:11px; line-height:1.8; margin:10px 0 20px; }
+.delivery-schedule-form fieldset { min-width:0; }
+.delivery-quantity-list > label { display:flex; justify-content:space-between; align-items:center; gap:15px; padding:14px 0; border-top:1px solid #d8dfcb; }
+.delivery-quantity-list strong { font-size:12px; font-weight:550; display:block; }
+.delivery-quantity-list small { display:block; font-size:10px; line-height:1.8; color:var(--muted); margin-top:5px; }
+.delivery-quantity-list input { width:72px !important; flex-shrink:0; }
+.delivery-schedule-form input,.delivery-schedule-form textarea { border:1px solid #bdcbaa; border-radius:5px; background:var(--surface); width:100%; padding:11px; font-size:13px; color:var(--ink); }
+.delivery-schedule-form input[readonly] { background:#e8ecdf; color:var(--muted); border-style:dashed; cursor:not-allowed; }
+.delivery-schedule-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px; margin:20px 0; }
+.delivery-schedule-fields label,.delivery-schedule-form fieldset > label { display:flex; flex-direction:column; gap:9px; font-size:11px; }
+.delivery-schedule-form > button,.delivery-schedule-form > .ws-confirm { margin-top:18px; }
+@media(max-width:640px) {
+  .delivery-choice { padding:21px; }
+  .delivery-preferences { grid-template-columns:1fr; }
+  .delivery-preferences label { padding:18px; }
+  .delivery-preferences label.is-selected { padding:17px; }
+  .delivery-preferences strong { margin-top:13px; }
+  .delivery-availability > div { flex-direction:column; gap:4px; }
+  .delivery-availability strong { text-align:left; max-width:100%; }
+  .delivery-section-title { align-items:flex-start; }
+  .delivery-section-title h2 { font-size:19px; }
+  .delivery-section-title > span { padding:9px; }
+  .delivery-plan-heading > .ws-secondary { margin-left:0; }
+  .delivery-card { padding:17px; }
+  .delivery-card-top { flex-wrap:wrap; }
+  .delivery-card-top > .ws-icon-disc { display:none; }
+  .delivery-card-top h4 { font-size:15px; }
+  .delivery-schedule-form { padding:17px; }
+  .delivery-schedule-fields { grid-template-columns:1fr; }
+  .delivery-date-field input,.delivery-product-row input,.delivery-schedule-form input,.delivery-schedule-form textarea { font-size:16px; }
+  .delivery-card li,.delivery-remaining p { font-size:10px; }
+}

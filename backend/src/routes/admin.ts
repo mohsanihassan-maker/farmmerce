@@ -1,8 +1,8 @@
 import express from 'express';
-import { PrismaClient } from '@prisma/client';
+import prisma from '../utils/prisma';
+import { AuthRequest } from '../middleware/authMiddleware';
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 // GET /api/admin/stats - Platform-wide statistics
 router.get('/stats', async (req, res) => {
@@ -58,10 +58,12 @@ router.get('/users', async (req, res) => {
 });
 
 // PUT /api/admin/users/:id/role - Update user role
-router.put('/users/:id/role', async (req, res) => {
+router.put('/users/:id/role', async (req: AuthRequest, res) => {
     try {
         const { id } = req.params;
         const { role } = req.body;
+        if (!['BUYER', 'FARMER', 'ADMIN', 'DELIVERY'].includes(role) || !/^\d+$/.test(id)) return void res.status(400).json({ error: 'Choose a valid account role.' });
+        if (Number(id) === req.user?.userId) return void res.status(409).json({ error: 'You cannot change your own administrator role here.' });
 
         const updatedUser = await prisma.user.update({
             where: { id: parseInt(id) },

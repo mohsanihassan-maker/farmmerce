@@ -5,7 +5,11 @@
     "main": "index.js",
     "scripts": {
         "start": "ts-node src/index.ts",
-        "dev": "nodemon src/index.ts"
+        "dev": "nodemon src/index.ts",
+        "test:trace": "node --test -r ts-node/register tests/traceability.test.ts",
+        "test:workspace": "node --test -r ts-node/register tests/workspace.test.ts",
+        "test:deliveries": "node --test -r ts-node/register tests/deliveries.test.ts",
+        "test:meal-planner": "node --test -r ts-node/register tests/mealPlanner.test.ts"
     },
     "keywords": [],
     "author": "",
