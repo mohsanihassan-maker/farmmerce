@@ -58,13 +58,42 @@ export default function Login() {
     };
 
     return (
-        <div className="brand-account-page min-h-screen bg-[#FAF8F5] flex font-sans overflow-hidden">
-            {/* Left Panel — Brand & Value Proposition */}
+        <div className="min-h-screen bg-[#FAF8F5] flex flex-col lg:flex-row font-sans">
+            {/* Mobile Brand Header */}
+            <div className="lg:hidden bg-[#173f32] px-5 pt-5 pb-12 relative overflow-hidden">
+                <div className="absolute inset-0 opacity-[0.12] pointer-events-none">
+                    <div aria-hidden="true" className="brand-seed-pattern" />
+                </div>
+                <div className="relative z-10 flex items-center justify-between mb-6">
+                    <Link to="/" className="inline-flex items-center min-h-[44px]">
+                        <Logo variant="light" className="h-8 w-36" />
+                    </Link>
+                    <Link
+                        to="/market"
+                        className="inline-flex items-center gap-1 min-h-[44px] px-2 text-xs font-bold text-white/80 hover:text-brand-light transition-colors"
+                    >
+                        <span>Browse Market</span>
+                        <ArrowRight size={13} />
+                    </Link>
+                </div>
+                <div className="relative z-10">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-brand-light text-[11px] font-bold mb-3 border border-brand-light/20">
+                        <Leaf size={11} />
+                        <span>Hybrid Agricultural Marketplace</span>
+                    </span>
+                    <h1 className="font-display text-2xl sm:text-3xl text-white leading-[1.12] tracking-tight">
+                        Farm connections,{' '}
+                        <span className="italic text-brand-light font-serif font-normal">made clearer.</span>
+                    </h1>
+                </div>
+            </div>
+
+            {/* Desktop Left Panel — Brand & Value Proposition */}
             <motion.div
                 initial={{ x: -30, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
                 transition={{ duration: 0.5 }}
-                className="brand-account-story hidden lg:flex lg:w-[46%] bg-brand-dark flex-col justify-between p-12 relative overflow-hidden"
+                className="brand-account-story hidden lg:flex lg:w-[46%] bg-[#173f32] flex-col justify-between p-12 relative overflow-hidden"
             >
                 <div className="absolute inset-0 opacity-[0.05] pointer-events-none">
                     <div aria-hidden="true" className="brand-seed-pattern" />
@@ -121,37 +150,23 @@ export default function Login() {
                 </div>
             </motion.div>
 
-            {/* Right Panel — Form */}
-            <div className="flex-1 flex flex-col justify-center items-center px-4 sm:px-8 lg:px-12 py-12">
+            {/* Form Column — Shared Card for Phone & Desktop */}
+            <div className="flex-1 flex flex-col justify-start lg:justify-center items-center px-4 sm:px-8 lg:px-12 -mt-6 lg:mt-0 pb-10 lg:py-12 relative z-10">
                 <div className="w-full max-w-md">
-                    {/* Mobile Header */}
-                    <div className="flex items-center justify-between lg:hidden mb-8">
-                        <Link to="/">
-                            <Logo variant="dark" className="h-8 w-36" />
-                        </Link>
-                        <Link
-                            to="/"
-                            className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-dark/65 hover:text-brand-dark"
-                        >
-                            <ArrowLeft size={14} />
-                            <span>Back home</span>
-                        </Link>
-                    </div>
-
                     <motion.div
                         initial={{ opacity: 0, y: 16 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.45 }}
-                        className="bg-white p-7 sm:p-10 rounded-3xl border border-brand-dark/10 shadow-[0_16px_40px_-15px_rgba(1,63,49,0.1)]"
+                        className="bg-white rounded-2xl border border-brand-dark/10 shadow-[0_12px_32px_-12px_rgba(23,63,50,0.12)] p-6 sm:p-9"
                     >
-                        <div className="mb-8">
+                        <div className="mb-6 sm:mb-8">
                             <span className="text-xs font-extrabold uppercase tracking-wider text-brand-green">
                                 Account Access
                             </span>
                             <h2 className="text-2xl sm:text-3xl font-extrabold text-brand-dark tracking-tight mt-1">
                                 Welcome back
                             </h2>
-                            <p className="mt-1 text-xs sm:text-sm text-brand-dark/60 font-medium">
+                            <p className="mt-1.5 text-xs sm:text-sm text-brand-dark/60 font-medium">
                                 Sign in to manage your basket, orders, or partner dashboard
                             </p>
                         </div>
@@ -161,7 +176,7 @@ export default function Login() {
                             <div>
                                 <label
                                     htmlFor="email"
-                                    className="block text-xs font-extrabold text-brand-dark/70 uppercase tracking-wider mb-1.5"
+                                    className="block text-[11px] font-extrabold text-brand-dark/70 uppercase tracking-wider mb-1.5"
                                 >
                                     Email address
                                 </label>
@@ -177,7 +192,7 @@ export default function Login() {
                                         required
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
-                                        className="block w-full pl-10 pr-4 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 rounded-xl text-brand-dark placeholder:text-brand-dark/35 focus:outline-none focus:bg-white focus:border-brand-green text-sm font-semibold transition-all"
+                                        className="block w-full min-h-[48px] pl-10 pr-4 py-3 bg-[#FAF8F5] border border-brand-dark/15 rounded-xl text-brand-dark placeholder:text-brand-dark/35 focus:outline-none focus:bg-white focus:border-brand-green focus:ring-2 focus:ring-brand-green/15 text-base sm:text-sm font-semibold transition-all"
                                         placeholder="you@example.com"
                                     />
                                 </div>
@@ -188,13 +203,13 @@ export default function Login() {
                                 <div className="flex items-center justify-between mb-1.5">
                                     <label
                                         htmlFor="password"
-                                        className="block text-xs font-extrabold text-brand-dark/70 uppercase tracking-wider"
+                                        className="block text-[11px] font-extrabold text-brand-dark/70 uppercase tracking-wider"
                                     >
                                         Password
                                     </label>
                                     <Link
                                         to="/forgot-password"
-                                        className="text-xs font-bold text-brand-green hover:underline transition-colors"
+                                        className="text-xs font-bold text-brand-green hover:underline py-1 transition-colors"
                                     >
                                         Forgot password?
                                     </Link>
@@ -211,14 +226,14 @@ export default function Login() {
                                         required
                                         value={password}
                                         onChange={(e) => setPassword(e.target.value)}
-                                        className="block w-full pl-10 pr-11 py-3.5 bg-[#FAF8F5] border border-brand-dark/15 rounded-xl text-brand-dark placeholder:text-brand-dark/35 focus:outline-none focus:bg-white focus:border-brand-green text-sm font-semibold transition-all"
+                                        className="block w-full min-h-[48px] pl-10 pr-12 py-3 bg-[#FAF8F5] border border-brand-dark/15 rounded-xl text-brand-dark placeholder:text-brand-dark/35 focus:outline-none focus:bg-white focus:border-brand-green focus:ring-2 focus:ring-brand-green/15 text-base sm:text-sm font-semibold transition-all"
                                         placeholder="••••••••"
                                     />
                                     <button
                                         type="button"
                                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                                         onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute inset-y-0 right-3.5 flex items-center text-brand-dark/40 hover:text-brand-dark transition-colors cursor-pointer"
+                                        className="absolute inset-y-0 right-0 w-11 flex items-center justify-center text-brand-dark/45 hover:text-brand-dark transition-colors cursor-pointer"
                                     >
                                         {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                                     </button>
@@ -241,7 +256,7 @@ export default function Login() {
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className="w-full flex items-center justify-center gap-2 py-3.5 px-6 bg-brand-dark text-brand-light rounded-xl font-extrabold text-xs uppercase tracking-wider hover:bg-brand-green hover:text-white transition-all shadow-md disabled:opacity-50 active:scale-[0.99] cursor-pointer"
+                                className="w-full min-h-[48px] flex items-center justify-center gap-2 py-3.5 px-6 bg-brand-dark text-brand-light rounded-xl font-extrabold text-xs uppercase tracking-wider hover:bg-brand-green hover:text-white transition-all shadow-md disabled:opacity-50 active:scale-[0.99] cursor-pointer"
                             >
                                 {loading ? (
                                     <div className="w-4 h-4 border-2 border-brand-light/30 border-t-brand-light rounded-full animate-spin" />
@@ -261,6 +276,16 @@ export default function Login() {
                             </Link>
                         </p>
                     </motion.div>
+
+                    <div className="mt-4 text-center">
+                        <Link
+                            to="/"
+                            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-bold text-brand-dark/65 hover:text-brand-dark transition-colors"
+                        >
+                            <ArrowLeft size={14} />
+                            <span>Back to home</span>
+                        </Link>
+                    </div>
                 </div>
             </div>
         </div>
