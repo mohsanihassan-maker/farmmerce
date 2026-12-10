@@ -1,4 +1,5 @@
 import PeoplePanel from '../components/workspace/PeoplePanel';
+import DeliveryZonesPanel from '../components/workspace/DeliveryZonesPanel';
 import { DataState } from '../components/workspace/Overview';
 import WorkspaceShell, { allowedWorkspaceTabs } from '../components/workspace/WorkspaceShell';
 import Overview from '../components/workspace/Overview';
@@ -539,6 +540,7 @@ export default function Dashboard() {
                         {activeTab === 'admin-stats' && <Overview user={user} onTab={setActiveTab}/>}
                         {activeTab === 'admin-users' && <PeoplePanel currentUserId={user.id}/>}
                         {activeTab === 'admin-orders' && <OrdersPanel mode="admin"/>}
+{activeTab === 'admin-delivery-zones' && <DeliveryZonesPanel />}
                         {activeTab === 'admin-categories' && (
                             <div className="max-w-4xl mx-auto space-y-6">
                                 <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-brand-dark/10">

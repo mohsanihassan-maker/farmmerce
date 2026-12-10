@@ -67,13 +67,19 @@
 .delivery-schedule-fields label,.delivery-schedule-form fieldset > label { display:flex; flex-direction:column; gap:9px; font-size:11px; }
 .delivery-schedule-form > button,.delivery-schedule-form > .ws-confirm { margin-top:18px; }
 @media(max-width:640px) {
-  .delivery-choice { padding:21px; }
-  .delivery-preferences { grid-template-columns:1fr; }
-  .delivery-preferences label { padding:18px; }
-  .delivery-preferences label.is-selected { padding:17px; }
-  .delivery-preferences strong { margin-top:13px; }
-  .delivery-availability > div { flex-direction:column; gap:4px; }
-  .delivery-availability strong { text-align:left; max-width:100%; }
+  .delivery-choice { padding:20px; }
+  .delivery-preferences { grid-template-columns:1fr; gap:10px; }
+  /* Compact row cards on phones: icon | title + text | radio */
+  .delivery-preferences label { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:12px; align-items:center; padding:14px 46px 14px 14px; }
+  .delivery-preferences label.is-selected { padding:13px 45px 13px 13px; }
+  .delivery-preferences label > svg { grid-row:span 2; }
+  .delivery-preferences strong { margin-top:0; padding-right:0; line-height:1.4; }
+  .delivery-preferences small { margin-top:3px; line-height:1.5; }
+  .delivery-preferences input { top:50%; right:16px; transform:translateY(-50%); }
+  .delivery-availability { margin:18px 0; padding:14px 0; }
+  .delivery-availability > div { margin:9px 0; }
+  .delivery-availability strong { max-width:55%; }
+  .delivery-date-field input { max-width:none; }
   .delivery-section-title { align-items:flex-start; }
   .delivery-section-title h2 { font-size:19px; }
   .delivery-section-title > span { padding:9px; }

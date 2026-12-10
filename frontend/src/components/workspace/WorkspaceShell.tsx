@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { LayoutDashboard, ShoppingBag, ShoppingCart, Users, Sprout, QrCode, Package, ChefHat, UserRound, ArrowUpRight, ArrowLeft, Menu, X, LogOut, SlidersHorizontal, Wallet, Truck, Search } from 'lucide-react';
+import { LayoutDashboard, ShoppingBag, ShoppingCart, Users, Sprout, QrCode, Package, ChefHat, UserRound, ArrowUpRight, ArrowLeft, Menu, X, LogOut, SlidersHorizontal, Wallet, Truck, Search, MapPin } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import SeedMark from '../SeedMark';
 import type { WorkspaceUser } from './data';
 
-export const TAB_TITLES: Record<string, string> = { 'buyer-home': 'My account', 'admin-stats': 'Overview', dashboard: 'Supplier overview', marketplace: 'Marketplace', 'my-orders': 'My orders', 'group-purchases': 'My group buys', 'meal-planner': 'Meal planner', promos: 'Food bundles', profile: 'Profile & details', products: 'My products', orders: 'Incoming orders', traceability: 'Traceability', 'admin-users': 'People', 'admin-orders': 'All orders', 'admin-categories': 'Categories', 'admin-recipes': 'Recipes', 'admin-settlements': 'Settlements', settlements: 'My settlements', 'group-deals': 'Group deals', 'admin-bundles': 'Food bundles', 'admin-farmer-requests': 'Supplier requests', logistics: 'Deliveries' };
+export const TAB_TITLES: Record<string, string> = { 'buyer-home': 'My account', 'admin-stats': 'Overview', dashboard: 'Supplier overview', marketplace: 'Marketplace', 'my-orders': 'My orders', 'group-purchases': 'My group buys', 'meal-planner': 'Meal planner', promos: 'Food bundles', profile: 'Profile & details', products: 'My products', orders: 'Incoming orders', traceability: 'Traceability', 'admin-users': 'People', 'admin-orders': 'All orders', 'admin-delivery-zones': 'Delivery zones', 'admin-categories': 'Categories', 'admin-recipes': 'Recipes', 'admin-settlements': 'Settlements', settlements: 'My settlements', 'group-deals': 'Group deals', 'admin-bundles': 'Food bundles', 'admin-farmer-requests': 'Supplier requests', logistics: 'Deliveries' };
 type NavItem = [string, string, LucideIcon];
 const personal: NavItem[] = [['buyer-home', 'Overview', LayoutDashboard], ['marketplace', 'Marketplace', ShoppingBag], ['my-orders', 'My orders', Package], ['group-purchases', 'My group buys', Users], ['promos', 'Food bundles', ShoppingCart], ['meal-planner', 'Meal planner', ChefHat]];
 const supplier: NavItem[] = [['dashboard', 'Overview', LayoutDashboard], ['products', 'My products', Sprout], ['orders', 'Incoming orders', ShoppingBag], ['traceability', 'Traceability', QrCode], ['settlements', 'Settlements', Wallet]];
-const admin: NavItem[] = [['admin-stats', 'Overview', LayoutDashboard], ['admin-orders', 'Orders', ShoppingBag], ['admin-farmer-requests', 'Supplier requests', Sprout], ['traceability', 'Traceability', QrCode], ['admin-users', 'People', Users], ['admin-settlements', 'Settlements', Wallet]];
+const admin: NavItem[] = [['admin-stats', 'Overview', LayoutDashboard], ['admin-orders', 'Orders', ShoppingBag], ['admin-delivery-zones', 'Delivery zones', MapPin], ['admin-farmer-requests', 'Supplier requests', Sprout], ['traceability', 'Traceability', QrCode], ['admin-users', 'People', Users], ['admin-settlements', 'Settlements', Wallet]];
 const catalogue: NavItem[] = [['products', 'My products', Package], ['group-deals', 'Group deals', Users], ['admin-bundles', 'Food bundles', ShoppingCart], ['admin-categories', 'Categories', SlidersHorizontal], ['admin-recipes', 'Recipes', ChefHat]];
 
 export function allowedWorkspaceTabs(role: string) {

@@ -18,6 +18,7 @@ import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 
 import ProtectedRoute from './components/ProtectedRoute';
+import AnnouncementModal from './components/AnnouncementModal';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { isSupabaseConfigured } from './supabase';
 import { AlertCircle, Terminal, ArrowLeft } from 'lucide-react';
@@ -65,6 +66,7 @@ function App() {
           <CartProvider>
             <BrowserRouter>
               <RoutePosition />
+              <AnnouncementModal />
               <AnimatePresence mode="wait">
                 <Routes>
                   {/* Public Routes */}

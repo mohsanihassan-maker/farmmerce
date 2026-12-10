@@ -17,3 +17,31 @@ export const ANNOUNCEMENT = {
     : announcementBadgeRaw || 'Preparing for launch',
   link: announcementLinkRaw,
 };
+
+const splashEnabledRaw = readEnv(import.meta.env.VITE_SPLASH_ENABLED).toLowerCase();
+const splashBadgeRaw = readEnv(import.meta.env.VITE_SPLASH_BADGE);
+const splashTitleRaw = readEnv(import.meta.env.VITE_SPLASH_TITLE);
+const splashMessageRaw = readEnv(import.meta.env.VITE_SPLASH_MESSAGE);
+const splashCtaLabelRaw = readEnv(import.meta.env.VITE_SPLASH_CTA_LABEL);
+const splashCtaLinkRaw = readEnv(import.meta.env.VITE_SPLASH_CTA_LINK);
+const splashImageRaw = readEnv(import.meta.env.VITE_SPLASH_IMAGE);
+const splashStickerRaw = readEnv(import.meta.env.VITE_SPLASH_STICKER);
+
+export const SPLASH_ANNOUNCEMENT = {
+  enabled: !disabledValues.has(splashEnabledRaw),
+  badge: disabledValues.has(splashBadgeRaw.toLowerCase()) ? '' : splashBadgeRaw || 'Fresh Announcement',
+  title: splashTitleRaw || 'Good things are fresh off the farm',
+  message:
+    splashMessageRaw ||
+    'Say hello to farm-direct produce, curated harvest bundles, and traceable ingredients—straight from trusted growers to your table.',
+  ctaLabel: disabledValues.has(splashCtaLabelRaw.toLowerCase())
+    ? ''
+    : splashCtaLabelRaw || 'Browse fresh harvest',
+  ctaLink: splashCtaLinkRaw || '/market',
+  image: disabledValues.has(splashImageRaw.toLowerCase())
+    ? ''
+    : splashImageRaw || '/harvest_feast_bundle_1775397672304.png',
+  sticker: disabledValues.has(splashStickerRaw.toLowerCase())
+    ? ''
+    : splashStickerRaw || 'Harvest season!',
+};

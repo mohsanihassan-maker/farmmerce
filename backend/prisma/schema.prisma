@@ -86,23 +86,39 @@ model JourneyStep {
   product     Product  @relation(fields: [productId], references: [id])
 }
 
+model DeliveryZone {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  state     String
+  fee       Decimal
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    Order[]
+}
+
 model Order {
-  id              Int         @id @default(autoincrement())
-  status          String      @default("PENDING")
-  totalAmount     Decimal
-  shippingAddress String?
-  paymentMethod   String?
-  deliveryDate    DateTime?
-  deliveryPreference String @default("TOGETHER")
-  trackingNote    String?
-  buyerId         Int
-  deliveryAgentId Int?
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
-  buyer           User        @relation("BuyerOrders", fields: [buyerId], references: [id])
-  deliveryAgent   User?       @relation("DeliveryOrders", fields: [deliveryAgentId], references: [id])
-  items           OrderItem[]
-  deliveries      OrderDelivery[]
+  id               Int           @id @default(autoincrement())
+  status           String        @default("PENDING")
+  totalAmount      Decimal
+  deliveryFee      Decimal       @default(0)
+  deliveryTrips    Int           @default(1)
+  deliveryZoneId   Int?
+  deliveryZoneName String?
+  shippingAddress  String?
+  paymentMethod    String?
+  deliveryDate     DateTime?
+  deliveryPreference String      @default("TOGETHER")
+  trackingNote     String?
+  buyerId          Int
+  deliveryAgentId  Int?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  buyer            User          @relation("BuyerOrders", fields: [buyerId], references: [id])
+  deliveryAgent    User?         @relation("DeliveryOrders", fields: [deliveryAgentId], references: [id])
+  deliveryZone     DeliveryZone? @relation(fields: [deliveryZoneId], references: [id], onDelete: SetNull)
+  items            OrderItem[]
+  deliveries       OrderDelivery[]
 }
 
 model OrderItem {

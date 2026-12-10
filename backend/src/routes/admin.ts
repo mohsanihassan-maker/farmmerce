@@ -1,6 +1,7 @@
 import express from 'express';
 import prisma from '../utils/prisma';
 import { AuthRequest } from '../middleware/authMiddleware';
+import { parseFreeDeliveryThreshold } from '../utils/deliveryFees';
 
 const router = express.Router();
 
@@ -214,6 +215,145 @@ router.post('/applications/:id/reject', async (req, res) => {
     } catch (error) {
         console.error(error);
         res.status(500).json({ error: 'Failed to reject application' });
+    }
+});
+
+function parseZoneText(value: unknown, label: string, min: number, max: number) {
+    if (typeof value !== 'string') return { error: `${label} is required.` };
+    const trimmed = value.trim();
+    if (trimmed.length < min || trimmed.length > max) {
+        return { error: `${label} must be ${min}–${max} characters.` };
+    }
+    return { value: trimmed };
+}
+
+function parseZoneFee(value: unknown) {
+    const num = Number(value);
+    if (value === '' || value === null || value === undefined || !Number.isFinite(num) || num < 0 || num > 1000000) {
+        return { error: 'Delivery fee must be between 0 and 1,000,000.' };
+    }
+    return { value: Math.round(num) };
+}
+
+// GET /api/admin/delivery-zones - List all zones & free delivery threshold
+router.get('/delivery-zones', async (req, res) => {
+    try {
+        const [zones, setting] = await Promise.all([
+            prisma.deliveryZone.findMany({
+                orderBy: [{ active: 'desc' }, { state: 'asc' }, { name: 'asc' }]
+            }),
+            prisma.globalSetting.findUnique({ where: { key: 'free_delivery_threshold' } })
+        ]);
+        res.json({
+            zones: zones.map(z => ({ ...z, fee: Number(z.fee) })),
+            freeDeliveryThreshold: parseFreeDeliveryThreshold(setting?.value)
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Failed to fetch delivery zones' });
+    }
+});
+
+// POST /api/admin/delivery-zones - Create a delivery zone
+router.post('/delivery-zones', async (req, res) => {
+    try {
+        const nameRes = parseZoneText(req.body?.name, 'Zone name', 2, 80);
+        if ('error' in nameRes) return void res.status(400).json({ error: nameRes.error });
+        const stateRes = parseZoneText(req.body?.state, 'State', 2, 60);
+        if ('error' in stateRes) return void res.status(400).json({ error: stateRes.error });
+        const feeRes = parseZoneFee(req.body?.fee);
+        if ('error' in feeRes) return void res.status(400).json({ error: feeRes.error });
+        const active = req.body?.active === undefined ? true : Boolean(req.body.active);
+
+        const zone = await prisma.deliveryZone.create({
+            data: { name: nameRes.value, state: stateRes.value, fee: feeRes.value, active }
+        });
+        res.status(201).json({ ...zone, fee: Number(zone.fee) });
+    } catch (error: any) {
+        if (error?.code === 'P2002') {
+            return void res.status(409).json({ error: 'A delivery zone with that name already exists.' });
+        }
+        console.error(error);
+        res.status(500).json({ error: 'Failed to create delivery zone' });
+    }
+});
+
+// PATCH /api/admin/delivery-zones/:id - Update a delivery zone
+router.patch('/delivery-zones/:id', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return void res.status(400).json({ error: 'Invalid delivery zone ID.' });
+    }
+    try {
+        const data: { name?: string; state?: string; fee?: number; active?: boolean } = {};
+        if (req.body?.name !== undefined) {
+            const nameRes = parseZoneText(req.body.name, 'Zone name', 2, 80);
+            if ('error' in nameRes) return void res.status(400).json({ error: nameRes.error });
+            data.name = nameRes.value;
+        }
+        if (req.body?.state !== undefined) {
+            const stateRes = parseZoneText(req.body.state, 'State', 2, 60);
+            if ('error' in stateRes) return void res.status(400).json({ error: stateRes.error });
+            data.state = stateRes.value;
+        }
+        if (req.body?.fee !== undefined) {
+            const feeRes = parseZoneFee(req.body.fee);
+            if ('error' in feeRes) return void res.status(400).json({ error: feeRes.error });
+            data.fee = feeRes.value;
+        }
+        if (req.body?.active !== undefined) {
+            if (typeof req.body.active !== 'boolean') {
+                return void res.status(400).json({ error: 'Active flag must be a boolean.' });
+            }
+            data.active = req.body.active;
+        }
+        const updated = await prisma.deliveryZone.update({ where: { id }, data });
+        res.json({ ...updated, fee: Number(updated.fee) });
+    } catch (error: any) {
+        if (error?.code === 'P2025') return void res.status(404).json({ error: 'Delivery zone not found.' });
+        if (error?.code === 'P2002') return void res.status(409).json({ error: 'A delivery zone with that name already exists.' });
+        console.error(error);
+        res.status(500).json({ error: 'Failed to update delivery zone' });
+    }
+});
+
+// DELETE /api/admin/delivery-zones/:id - Delete a delivery zone
+router.delete('/delivery-zones/:id', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return void res.status(400).json({ error: 'Invalid delivery zone ID.' });
+    }
+    try {
+        await prisma.deliveryZone.delete({ where: { id } });
+        res.json({ deleted: true });
+    } catch (error: any) {
+        if (error?.code === 'P2025') return void res.status(404).json({ error: 'Delivery zone not found.' });
+        console.error(error);
+        res.status(500).json({ error: 'Failed to delete delivery zone' });
+    }
+});
+
+// PUT /api/admin/delivery-threshold - Update free delivery threshold
+router.put('/delivery-threshold', async (req, res) => {
+    try {
+        const raw = req.body?.threshold;
+        let stored = '0';
+        if (raw !== null && raw !== undefined && raw !== '' && Number(raw) !== 0) {
+            const num = Number(raw);
+            if (!Number.isFinite(num) || num < 0 || num > 10000000) {
+                return void res.status(400).json({ error: 'Free delivery threshold must be between 0 and 10,000,000.' });
+            }
+            stored = String(Math.round(num));
+        }
+        const saved = await prisma.globalSetting.upsert({
+            where: { key: 'free_delivery_threshold' },
+            update: { value: stored },
+            create: { key: 'free_delivery_threshold', value: stored }
+        });
+        res.json({ freeDeliveryThreshold: parseFreeDeliveryThreshold(saved.value) });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Failed to update free delivery threshold' });
     }
 });
 

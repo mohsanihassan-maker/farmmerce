@@ -4,6 +4,7 @@ import prisma from '../utils/prisma';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { authenticateTraceToken } from '../middleware/traceAuth';
 import { DeliveryError, deliveryDate, dateKey, lagosToday } from '../utils/deliveryDates';
+import { parseFreeDeliveryThreshold } from '../utils/deliveryFees';
 
 const includePlan = { items: { include: { product: { select: { id: true, name: true, unit: true, farmerId: true, availableFrom: true } } } }, deliveries: { orderBy: { scheduledDate: 'asc' as const }, include: { items: true } } };
 const orderId = (value: string) => { const id = Number(value); if (!Number.isSafeInteger(id) || id <= 0) throw new DeliveryError(400, 'Invalid order.'); return id; };
@@ -20,6 +21,22 @@ export function createFulfilmentRouter(db: PrismaClient, authenticate: RequestHa
             const products = await db.product.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, stock: true, availableFrom: true } });
             if (products.length !== ids.length) throw new DeliveryError(409, 'A basket item is no longer available. Please review your basket.');
             res.json({ products, today: lagosToday(), timeZone: 'Africa/Lagos' });
+        } catch (error) { fail(res, error); }
+    });
+    router.get('/delivery-zones', async (req, res) => {
+        try {
+            const [zones, setting] = await Promise.all([
+                db.deliveryZone.findMany({
+                    where: { active: true },
+                    orderBy: [{ state: 'asc' }, { name: 'asc' }],
+                    select: { id: true, name: true, state: true, fee: true }
+                }),
+                db.globalSetting.findUnique({ where: { key: 'free_delivery_threshold' } })
+            ]);
+            res.json({
+                zones: zones.map(z => ({ ...z, fee: Number(z.fee) })),
+                freeDeliveryThreshold: parseFreeDeliveryThreshold(setting?.value)
+            });
         } catch (error) { fail(res, error); }
     });
     router.use(authenticate);

@@ -65,13 +65,29 @@ app.use('/api/bundles', catalogueAccess, bundlesRoutes);
 app.listen(port, async () => {
     console.log(`Server running on http://localhost:${port}`);
 
-    // Auto-initialize seasonal setting if missing
+    // Auto-initialize seasonal setting & delivery defaults if missing
     try {
         await prisma.globalSetting.upsert({
             where: { key: 'group_buy_panel_enabled' },
             update: {}, // Don't overwrite if it exists, just ensure it's there
             create: { key: 'group_buy_panel_enabled', value: 'true' }
         });
+        await prisma.globalSetting.upsert({
+            where: { key: 'free_delivery_threshold' },
+            update: {},
+            create: { key: 'free_delivery_threshold', value: '50000' }
+        });
+        if ((await prisma.deliveryZone.count()) === 0) {
+            await prisma.deliveryZone.createMany({
+                data: [
+                    { name: 'Lagos Mainland', state: 'Lagos', fee: 2000 },
+                    { name: 'Lagos Island', state: 'Lagos', fee: 3000 },
+                    { name: 'Ogun (Mowe / Ibafo / Abeokuta)', state: 'Ogun', fee: 3500 },
+                    { name: 'Ibadan', state: 'Oyo', fee: 4000 },
+                    { name: 'Abuja (FCT)', state: 'FCT', fee: 4500 }
+                ]
+            });
+        }
         console.log('Global settings initialized');
     } catch (e) {
         console.error('Failed to init settings:', e);

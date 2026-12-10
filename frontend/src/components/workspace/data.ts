@@ -4,6 +4,7 @@ import { api } from '../../api';
 export interface WorkspaceUser { id: number; name: string; role: string; }
 export interface WorkspaceOrder {
   id: number; status: string; totalAmount: number | string; createdAt: string;
+  deliveryFee?: number | string; deliveryZoneName?: string | null; deliveryTrips?: number;
   deliveryDate?: string | null; deliveryPreference?: string; _count?:{deliveries:number}; buyer?: { name: string }; shippingAddress?: string; paymentMethod?: string; trackingNote?: string;
   items: { id: number; quantity: number; price: number | string; product: { id: number; name: string; unit?: string; imageUrl?: string; traceabilityId?: string } }[];
 }
