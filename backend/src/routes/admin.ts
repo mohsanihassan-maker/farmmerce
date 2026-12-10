@@ -1,8 +1,10 @@
 import express from 'express';
-import prisma from '../utils/prisma';
+import { PrismaClient } from '@prisma/client';
+import defaultPrisma from '../utils/prisma';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { parseFreeDeliveryThreshold } from '../utils/deliveryFees';
 
+export function createAdminRouter(prisma: PrismaClient) {
 const router = express.Router();
 
 // GET /api/admin/stats - Platform-wide statistics
@@ -357,4 +359,6 @@ router.put('/delivery-threshold', async (req, res) => {
     }
 });
 
-export default router;
+return router;
+}
+export default createAdminRouter(defaultPrisma);
