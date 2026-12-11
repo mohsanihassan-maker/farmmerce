@@ -5,7 +5,7 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import ProductCard from '../components/ProductCard';
 import { useCart } from '../context/CartContext';
-import { MapPin, Star, Package, ArrowLeft, ShieldCheck, MessageCircle, Calendar, Trophy } from 'lucide-react';
+import { Star, Package, ArrowLeft, ShieldCheck, Calendar, Trophy } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { API_URL } from '../config';
 
@@ -113,12 +113,6 @@ export default function FarmerProfile() {
                             </div>
 
                             <div className="flex flex-wrap items-center gap-5 mt-3">
-                                {farmer.profile?.location && (
-                                    <div className="flex items-center gap-1.5 text-brand-dark/65 text-xs sm:text-sm font-bold">
-                                        <MapPin size={15} className="text-brand-green" />
-                                        <span>{farmer.profile.location}</span>
-                                    </div>
-                                )}
                                 <div className="flex items-center gap-1.5 text-brand-dark/65 text-xs sm:text-sm font-bold">
                                     <Calendar size={15} className="text-brand-green" />
                                     <span>
@@ -191,9 +185,9 @@ export default function FarmerProfile() {
                             </h3>
                             <div className="space-y-3.5 text-sm">
                                 <div className="flex justify-between items-center">
-                                    <span className="text-brand-dark/60 font-medium">Location</span>
+                                    <span className="text-brand-dark/60 font-medium">Fulfilment</span>
                                     <span className="text-brand-dark font-bold">
-                                        {farmer.profile?.location || 'Location not provided'}
+                                        Managed by Farmmerce
                                     </span>
                                 </div>
                                 <div className="flex justify-between items-center">

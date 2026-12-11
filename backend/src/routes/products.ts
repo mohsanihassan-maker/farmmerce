@@ -34,18 +34,18 @@ router.get('/', async (req, res) => {
             orderBy,
             ...(take ? { take } : {}),
             include: {
-                farmer: { select: { name: true, id: true } },
                 reviews: { select: { rating: true } }
             }
         });
 
-        // Attach avgRating to each product
+        // Attach avgRating to each product without exposing seller identities
         const result = products.map((p: any) => {
             const avg = p.reviews.length > 0
                 ? p.reviews.reduce((s: number, r: any) => s + r.rating, 0) / p.reviews.length
                 : 0;
             return {
                 ...p,
+                farmer: { name: 'Farmmerce Direct' },
                 avgRating: parseFloat(avg.toFixed(1)),
                 reviewCount: p.reviews.length
             };

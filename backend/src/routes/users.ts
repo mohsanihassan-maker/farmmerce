@@ -4,10 +4,9 @@ import { AuthRequest } from '../middleware/authMiddleware';
 import { authenticateTraceToken } from '../middleware/traceAuth';
 
 const router = express.Router();
-// Only the redacted supplier profile is public. Account details and edits belong to
-// the signed-in account (or an administrator), irrespective of the URL's user id.
+// Account details and edits belong to the signed-in account (or an administrator),
+// irrespective of the URL's user id.
 router.use((req: AuthRequest, res, next) => {
-    if (req.method === 'GET' && /^\/\d+\/profile\/?$/.test(req.path)) return next();
     authenticateTraceToken(req, res, () => {
         const requested = Number(req.path.split('/')[1]);
         if (!Number.isSafeInteger(requested) || requested <= 0) return void res.status(400).json({ error: 'Invalid account.' });
@@ -173,7 +172,7 @@ router.get('/:id/profile', async (req, res) => {
             select: {
                 id: true,
                 name: true,
-                profile: { select: { farmName: true, location: true, bio: true } },
+                profile: { select: { farmName: true, bio: true } },
                 products: {
                     where: { stock: { gt: 0 } },
                     include: {

@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, useLocation, Link } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
 import { useEffect, lazy, Suspense } from 'react';
 import LandingPage from './pages/LandingPage';
 import Dashboard from './pages/Dashboard';
@@ -13,7 +13,6 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import Checkout from './pages/Checkout';
 import OrderHistory from './pages/OrderHistory';
-import FarmerProfile from './pages/FarmerProfile';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 
@@ -83,7 +82,7 @@ function App() {
                   <Route path="/forgot-password" element={<PageWrapper><ForgotPassword /></PageWrapper>} />
                   <Route path="/reset-password/:token?" element={<PageWrapper><ResetPassword /></PageWrapper>} />
 
-                  <Route path="/farmer/:id" element={<PageWrapper><FarmerProfile /></PageWrapper>} />
+                  <Route path="/farmer/:id" element={<Navigate to="/market" replace />} />
                   <Route path="/meal-planner" element={<PageWrapper><MealPlanner /></PageWrapper>} />
 
                   {/* Protected Routes */}

@@ -1,6 +1,6 @@
 import ProductImage from '../components/ProductImage';
 import { useCart } from '../context/CartContext';
-import { Trash2, ShoppingBag, ArrowRight, ArrowLeft, Sprout, Plus, Minus } from 'lucide-react';
+import { Trash2, ShoppingBag, ArrowRight, ArrowLeft, Plus, Minus } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
@@ -81,12 +81,6 @@ export default function Cart() {
                                             />
                                         </div>
                                         <div className="min-w-0 flex-1">
-                                            {item.product?.farmer?.name && (
-                                                <p className="text-[11px] font-bold text-brand-green flex items-center gap-1 mb-0.5">
-                                                    <Sprout size={11} />
-                                                    <span>{item.product.farmer.name}</span>
-                                                </p>
-                                            )}
                                             <h3 className="text-base sm:text-lg font-extrabold text-brand-dark truncate">
                                                 {item.product?.name}
                                             </h3>

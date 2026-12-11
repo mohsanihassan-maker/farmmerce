@@ -15,7 +15,7 @@ export default function ProductCard({ product, onAddToCart }: ProductCardProps) 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const stockCount = Number(product.stock) || 0;
   const available = stockCount > 0;
-  const seller = product.farmer?.name || 'Farmmerce Direct';
+  const seller = 'Farmmerce';
   const showPhoto = product.imageUrl && failedImage !== product.imageUrl;
   const add = () => {
     if (!available) return;
@@ -44,7 +44,7 @@ export default function ProductCard({ product, onAddToCart }: ProductCardProps) 
         ) : null}
       </div>
       <div className="market-card-body">
-        {product.farmer?.id ? <Link className="market-seller" to={`/farmer/${product.farmer.id}`}>{seller}</Link> : <span className="market-seller">{seller}</span>}
+        <span className="market-seller">{seller}</span>
         <h3>
           <button
             type="button"
@@ -100,13 +100,7 @@ export default function ProductCard({ product, onAddToCart }: ProductCardProps) 
                 <div>
                   <p className="text-xs font-bold text-brand-green flex items-center gap-1.5 mb-1">
                     <Sprout size={13} />
-                    {product.farmer?.id ? (
-                      <Link to={`/farmer/${product.farmer.id}`} className="hover:underline" onClick={() => setDetailOpen(false)}>
-                        {seller}
-                      </Link>
-                    ) : (
-                      <span>{seller}</span>
-                    )}
+                    <span>{seller}</span>
                   </p>
                   <h2 className="text-2xl font-extrabold text-brand-dark tracking-tight">{product.name}</h2>
                 </div>

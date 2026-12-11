@@ -6,12 +6,11 @@ import { AuthRequest } from '../middleware/authMiddleware';
 import { authenticateTraceToken } from '../middleware/traceAuth';
 import { TraceError, batchInput, eventInput, publicBatch, textField } from '../utils/traceability';
 
-const productSelect = { id: true, name: true, description: true, imageUrl: true, unit: true, traceabilityId: true, categoryName: true,
-    farmer: { select: { name: true, profile: { select: { farmName: true, location: true, bio: true } } } } };
+const productSelect = { id: true, name: true, description: true, imageUrl: true, unit: true, traceabilityId: true, categoryName: true };
 const eventOrder = [{ occurredAt: 'asc' as const }, { recordedAt: 'asc' as const }];
 function productView(product: any) {
     return { id: product.id, productName: product.name, description: product.description, imageUrl: product.imageUrl, unit: product.unit, traceabilityId: product.traceabilityId, category: product.categoryName,
-        farm: { name: product.farmer.profile?.farmName || product.farmer.name, location: product.farmer.profile?.location || null, bio: product.farmer.profile?.bio || null } };
+        farm: { name: 'Farmmerce Verified Partner', location: null, bio: null } };
 }
 
 const FALLBACK_TRACE_BATCHES: Record<string, any> = {
@@ -24,9 +23,9 @@ const FALLBACK_TRACE_BATCHES: Record<string, any> = {
         traceabilityId: 'FM-PROD-OFADA',
         category: 'Grains & Staples',
         farm: {
-            name: 'Abeokuta Heritage Rice Co-op',
-            location: 'Obafemi Owode, Ogun State',
-            bio: 'Smallholder rice growers union cultivating rain-fed indigenous Ofada varieties since 2014.'
+            name: 'Farmmerce Verified Partner',
+            location: null,
+            bio: null
         },
         batch: {
             id: 'FM-2026-OFADA01',
@@ -98,9 +97,9 @@ const FALLBACK_TRACE_BATCHES: Record<string, any> = {
         traceabilityId: 'FM-PROD-ROMA',
         category: 'Fresh Produce',
         farm: {
-            name: 'Plateau Highland Growers',
-            location: 'Barkin Ladi, Plateau State',
-            bio: 'Cool-climate vegetable cooperative using ventilated plastic field crates to prevent transit bruising.'
+            name: 'Farmmerce Verified Partner',
+            location: null,
+            bio: null
         },
         batch: {
             id: 'FM-2026-ROMA02',
