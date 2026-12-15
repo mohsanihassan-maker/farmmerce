@@ -28,7 +28,26 @@ dotenv.config();
 const app = express();
 const port = process.env.PORT || 3001;
 
-app.use(cors());
+const allowedOrigins = new Set(
+    [
+        ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
+        ...(process.env.CORS_ORIGINS ? process.env.CORS_ORIGINS.split(',') : []),
+        ...(process.env.NODE_ENV !== 'production' ? ['http://localhost:5173', 'http://localhost:5174'] : [])
+    ]
+        .map(origin => origin.trim().replace(/\/+$/, ''))
+        .filter(Boolean)
+);
+
+app.use(
+    cors({
+        origin: (origin, callback) => {
+            if (!origin || allowedOrigins.size === 0 || allowedOrigins.has(origin.replace(/\/+$/, ''))) {
+                return callback(null, true);
+            }
+            return callback(new Error('Origin not allowed by CORS'));
+        }
+    })
+);
 app.use(express.json());
 const catalogueAccess: express.RequestHandler = (req, res, next) => {
     if (req.method === 'GET' || req.method === 'HEAD') return next();
@@ -40,6 +59,10 @@ const catalogueAccess: express.RequestHandler = (req, res, next) => {
 
 app.get('/', (req, res) => {
     res.json({ message: 'Welcome to Farmmerce API', status: 'Running' });
+});
+
+app.get('/health', (_req, res) => {
+    res.json({ status: 'ok', service: 'farmmerce-api' });
 });
 
 // Routes
