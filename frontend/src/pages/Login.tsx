@@ -22,27 +22,46 @@ export default function Login() {
         setLoading(true);
 
         try {
-            const { data: authData, error: authError } = await supabase.auth.signInWithPassword({ email, password });
-            if (authError) throw authError;
+            const trimmedEmail = email.trim();
+            let supabaseAccessToken: string | null = null;
+            let supabaseErrorMessage = '';
+
+            try {
+                const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+                    email: trimmedEmail,
+                    password,
+                });
+                supabaseAccessToken = authData?.session?.access_token || null;
+                supabaseErrorMessage = authError?.message || '';
+            } catch (sbErr: any) {
+                supabaseErrorMessage = sbErr?.message || '';
+            }
 
             const response = await fetch(`${API_URL}/auth/login`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${authData.session.access_token}`,
+                    ...(supabaseAccessToken ? { Authorization: `Bearer ${supabaseAccessToken}` } : {}),
                 },
-                body: JSON.stringify({ email, password }),
+                body: JSON.stringify({ email: trimmedEmail, password }),
             });
             if (!response.ok) {
                 const errBody = await response.json().catch(() => ({}));
+                if (response.status === 401 && supabaseErrorMessage.toLowerCase().includes('email not confirmed')) {
+                    throw new Error('Please confirm your email address first, then try signing in again.');
+                }
+                if (response.status === 401) {
+                    throw new Error('Incorrect email or password. Please double-check your credentials and try again.');
+                }
                 throw new Error(errBody.error || 'Unable to load your Farmmerce profile. Please try again.');
             }
             const data = await response.json();
-            if (!data.user?.id) {
+            const finalToken = data.token || supabaseAccessToken;
+            if (!data.user?.id || !finalToken) {
                 throw new Error('Account profile could not be synchronized.');
             }
 
-            login(data.user, data.token || authData.session.access_token);
+            login(data.user, finalToken);
             navigate(data.user.role === 'ADMIN' ? '/admin' : '/dashboard');
         } catch (err: any) {
             let errorMessage = err.message || 'Login failed. Please check your credentials.';

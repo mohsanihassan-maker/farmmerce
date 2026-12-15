@@ -26,20 +26,22 @@ export default function Register() {
         setLoading(true);
 
         try {
+            const trimmedEmail = email.trim();
             const { data: authData, error: authError } = await supabase.auth.signUp({
-                email,
+                email: trimmedEmail,
                 password,
                 options: { data: { full_name: name, role } },
             });
             if (authError) throw authError;
 
+            const accessToken = authData.session?.access_token;
             const response = await fetch(`${API_URL}/auth/register`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${authData.session?.access_token || ''}`,
+                    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
                 },
-                body: JSON.stringify({ name, email, password }),
+                body: JSON.stringify({ name, email: trimmedEmail, password }),
             });
 
             if (response.ok) {

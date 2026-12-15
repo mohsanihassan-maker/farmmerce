@@ -89,8 +89,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
                 console.log('Auth state change: Session found');
                 setToken(session.access_token);
                 localStorage.setItem('fammerce_token', session.access_token);
-            } else {
-                console.log('Auth state change: No session found');
+            } else if (event === 'SIGNED_OUT') {
+                console.log('Auth state change: Signed out');
                 setUser(null);
                 setToken(null);
                 localStorage.removeItem('fammerce_user');

@@ -89,6 +89,7 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
     try {
         const { email, password } = req.body;
+        const normalizedEmail = typeof email === 'string' ? email.trim() : '';
         const authHeader = req.headers['authorization'];
         const token = authHeader && authHeader.split(' ')[1];
 
@@ -96,25 +97,46 @@ router.post('/login', async (req, res) => {
         if (token) {
             const { data: { user: sbUser }, error: sbError } = await supabase.auth.getUser(token);
             if (sbUser && !sbError) {
-                // Try finding by supabaseId first, then fallback to email
+                // Try finding by supabaseId first, then fallback to case-insensitive email
                 let user = await prisma.user.findUnique({
                     where: { supabaseId: sbUser.id },
                     include: { profile: true }
                 });
 
-                if (!user) {
-                    user = await prisma.user.findUnique({
-                        where: { email: sbUser.email },
+                if (!user && sbUser.email) {
+                    const cleanSbEmail = sbUser.email.trim();
+                    user = await prisma.user.findFirst({
+                        where: { email: { equals: cleanSbEmail, mode: 'insensitive' } },
                         include: { profile: true }
                     });
-                    
-                    // Update supabaseId if found by email but missing Id
+
+                    // Link supabaseId if found by email but missing Id
                     if (user && !user.supabaseId) {
-                        await prisma.user.update({
+                        user = await prisma.user.update({
                             where: { id: user.id },
-                            data: { supabaseId: sbUser.id }
+                            data: { supabaseId: sbUser.id },
+                            include: { profile: true }
                         });
                     }
+                }
+
+                // Auto-provision BUYER account if authenticated via Supabase without a local row
+                if (!user && sbUser.email) {
+                    const placeholderPassword = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
+                    const displayName =
+                        (typeof sbUser.user_metadata?.full_name === 'string' && sbUser.user_metadata.full_name.trim()) ||
+                        sbUser.email.split('@')[0];
+                    user = await prisma.user.create({
+                        data: {
+                            email: sbUser.email.trim().toLowerCase(),
+                            password: placeholderPassword,
+                            name: displayName,
+                            supabaseId: sbUser.id,
+                            role: 'BUYER',
+                            profile: { create: {} }
+                        },
+                        include: { profile: true }
+                    });
                 }
 
                 if (user) {
@@ -125,8 +147,12 @@ router.post('/login', async (req, res) => {
         }
 
         // Fallback to traditional login
-        const user = await prisma.user.findUnique({
-            where: { email },
+        if (!normalizedEmail || !password) {
+            return res.status(400).json({ error: 'Email and password are required' });
+        }
+
+        const user = await prisma.user.findFirst({
+            where: { email: { equals: normalizedEmail, mode: 'insensitive' } },
             include: { profile: true }
         });
 
@@ -141,30 +167,39 @@ router.post('/login', async (req, res) => {
 
         // --- Just-In-Time (JIT) Migration to Supabase ---
         /* 
-           If the user logged in successfully but isn't in Supabase, we attempt to sign them up.
-           Note: This will trigger a confirmation email if configured in Supabase.
+           If the user logged in successfully but isn't in Supabase, attempt to sign them up.
+           Wrap in try/catch so Supabase errors or rate limits never block database-backed login.
         */
-        const { data: sbData, error: sbError } = await supabase.auth.signUp({
-            email,
-            password,
-            options: {
-                data: {
-                    full_name: user.name,
-                    role: user.role
+        let sbSessionToken: string | undefined;
+        try {
+            const { data: sbData, error: sbError } = await supabase.auth.signUp({
+                email: user.email,
+                password,
+                options: {
+                    data: {
+                        full_name: user.name,
+                        role: user.role
+                    }
                 }
-            }
-        });
-
-        // If signup failed because user exists in SB, we should still capture their Id if possible
-        const finalSupabaseId = sbData.user?.id;
-        if (finalSupabaseId && !user.supabaseId) {
-            await prisma.user.update({
-                where: { id: user.id },
-                data: { supabaseId: finalSupabaseId }
             });
+
+            if (sbError) {
+                console.warn('JIT Supabase signup skipped:', sbError.message);
+            } else {
+                const finalSupabaseId = sbData.user?.id;
+                if (finalSupabaseId && !user.supabaseId) {
+                    await prisma.user.update({
+                        where: { id: user.id },
+                        data: { supabaseId: finalSupabaseId }
+                    });
+                }
+                sbSessionToken = sbData.session?.access_token;
+            }
+        } catch (jitErr: any) {
+            console.warn('JIT Supabase migration error (falling back to JWT):', jitErr?.message || jitErr);
         }
-        
-        const newToken = sbData.session?.access_token || jwt.sign(
+
+        const newToken = sbSessionToken || jwt.sign(
             { userId: user.id, role: user.role },
             JWT_SECRET,
             { expiresIn: '24h' }
@@ -173,10 +208,10 @@ router.post('/login', async (req, res) => {
         const { password: _, ...userWithoutPassword } = user;
 
         res.json({
-            message: sbData.session ? 'Login successful and migrated' : 'Login successful',
+            message: sbSessionToken ? 'Login successful and migrated' : 'Login successful',
             token: newToken,
             user: userWithoutPassword,
-            migrated: !!sbData.session
+            migrated: !!sbSessionToken
         });
     } catch (error: any) {
         console.error('Login error details:', error);
