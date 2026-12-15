@@ -102,7 +102,10 @@ test('sendOrderConfirmationEmail and sendOrderStatusEmail call Resend cleanly an
         assert.equal(confirmPayload.from, 'Farmmerce <orders@farmmerce.com>');
         assert.deepEqual(confirmPayload.to, ['ada@example.com']);
         assert.match(confirmPayload.subject, /#ORDER-0042/);
-        assert.match(confirmPayload.html, /#013f31/);
+        assert.match(confirmPayload.html, /#e8edde/);
+        assert.match(confirmPayload.html, /#173f32/);
+        assert.match(confirmPayload.html, /\/logo\.png/);
+        assert.match(confirmPayload.html, /\/farmmerce-23\.png/);
         assert.match(confirmPayload.html, /Fulfilled &amp; quality-checked by Farmmerce/);
         assert.match(confirmPayload.html, /Separate deliveries allowed \(2 trips\)/);
         assert.match(confirmPayload.html, /Ada &lt;Buyer&gt;/);

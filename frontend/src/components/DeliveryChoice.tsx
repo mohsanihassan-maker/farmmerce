@@ -18,17 +18,17 @@ export default function DeliveryChoice({ data, loading, error, retry, preference
   ];
 
   return (
-    <section className="delivery-choice bg-white p-5 sm:p-8 rounded-3xl border border-brand-dark/10 shadow-xs">
-      <div className="flex items-center gap-3 mb-5 sm:mb-6 pb-4 border-b border-brand-dark/[0.08]">
-        <div className="w-10 h-10 shrink-0 bg-brand-light/50 rounded-xl text-brand-dark flex items-center justify-center border border-brand-dark/10">
-          <CalendarDays size={20} />
+    <section className="delivery-choice bg-[#fffef9] p-5 sm:p-7 rounded-[10px] border border-[#dce1d5]">
+      <div className="flex items-center gap-3 mb-5 pb-4 border-b border-[#dce1d5]">
+        <div className="w-10 h-10 shrink-0 bg-[#e8edde] rounded-[8px] text-[#173f32] flex items-center justify-center border border-[#dce1d5]">
+          <CalendarDays size={19} />
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand-dark/[0.06] text-brand-dark/70">02</span>
-            <h2 className="text-lg sm:text-xl font-extrabold text-brand-dark truncate">Plan your delivery</h2>
+            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-[4px] bg-[#e8edde] text-[#38704b] border border-[#dce1d5]">02</span>
+            <h2 className="text-lg sm:text-xl font-medium text-[#173f32] truncate">Plan your delivery</h2>
           </div>
-          <p className="text-xs text-brand-dark/55 mt-0.5">Products may be ready on different days. Choose what suits you.</p>
+          <p className="text-xs text-[#69766c] mt-0.5">Products may be ready on different days. Choose what suits you.</p>
         </div>
       </div>
 
@@ -42,10 +42,10 @@ export default function DeliveryChoice({ data, loading, error, retry, preference
               return (
                 <label
                   key={value}
-                  className={`relative flex flex-row items-center gap-3 p-4 pr-12 sm:flex-col sm:items-start sm:gap-0 sm:p-5 rounded-2xl cursor-pointer transition-all border-2 ${
+                  className={`relative flex flex-row items-center gap-3 p-4 pr-12 sm:flex-col sm:items-start sm:gap-0 sm:p-5 rounded-[8px] cursor-pointer transition-all border-2 ${
                     isSelected
-                      ? 'border-brand-dark bg-brand-light/20'
-                      : 'border-brand-dark/10 bg-[#FAF8F5] hover:border-brand-dark/30'
+                      ? 'border-[#173f32] bg-[#e8edde]/75'
+                      : 'border-[#dce1d5] bg-[#f9f8f2] hover:border-[#38704b]/50'
                   }`}
                 >
                   <input
@@ -54,27 +54,27 @@ export default function DeliveryChoice({ data, loading, error, retry, preference
                     value={value}
                     checked={isSelected}
                     onChange={() => onPreference(value)}
-                    className="absolute top-1/2 -translate-y-1/2 right-4 sm:top-4 sm:translate-y-0 w-4 h-4 accent-brand-dark cursor-pointer"
+                    className="absolute top-1/2 -translate-y-1/2 right-4 sm:top-4 sm:translate-y-0 w-4 h-4 accent-[#173f32] cursor-pointer"
                   />
-                  <div className="w-10 h-10 shrink-0 rounded-xl bg-white border border-brand-dark/10 flex items-center justify-center text-brand-dark sm:mb-3">
-                    <Icon size={20} />
+                  <div className="w-10 h-10 shrink-0 rounded-[8px] bg-[#fffef9] border border-[#dce1d5] flex items-center justify-center text-[#173f32] sm:mb-3">
+                    <Icon size={19} />
                   </div>
                   <div className="min-w-0">
-                    <span className="block font-extrabold text-brand-dark text-[15px] sm:text-base">{title}</span>
-                    <span className="block text-xs text-brand-dark/60 mt-0.5 font-medium">{text}</span>
+                    <span className="block font-bold text-[#173f32] text-[15px] sm:text-base">{title}</span>
+                    <span className="block text-xs text-[#69766c] mt-0.5 font-medium">{text}</span>
                   </div>
                 </label>
               );
             })}
           </div>
 
-          <div className="bg-[#FAF8F5] border border-brand-dark/10 rounded-2xl p-4 sm:p-5 space-y-2.5">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-brand-dark/70">Expected product availability</h3>
-            <div className="divide-y divide-brand-dark/[0.06]">
+          <div className="bg-[#f9f8f2] border border-[#dce1d5] rounded-[8px] p-4 sm:p-5 space-y-2.5">
+            <h3 className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#69766c]">Expected product availability</h3>
+            <div className="divide-y divide-[#dce1d5]">
               {data.products.map(product => (
                 <div key={product.id} className="flex justify-between items-start gap-4 py-2 text-xs">
-                  <span className="font-semibold text-brand-dark/80">{product.name}</span>
-                  <strong className="font-extrabold text-brand-dark text-right shrink-0">
+                  <span className="font-semibold text-[#173f32]">{product.name}</span>
+                  <strong className="font-bold text-[#173f32] text-right shrink-0">
                     {product.availableFrom && product.availableFrom.slice(0, 10) > data.today
                       ? deliveryDayLabel(product.availableFrom)
                       : 'Date to be confirmed'}
@@ -82,7 +82,7 @@ export default function DeliveryChoice({ data, loading, error, retry, preference
                 </div>
               ))}
             </div>
-            <p className="text-[11px] text-brand-dark/55 pt-1">
+            <p className="text-[11px] text-[#69766c] pt-1">
               Availability is an estimate. Your confirmed delivery plan will appear in My orders.
             </p>
           </div>
@@ -90,7 +90,7 @@ export default function DeliveryChoice({ data, loading, error, retry, preference
           <div>
             <label
               htmlFor="preferred-delivery-date"
-              className="block text-xs font-extrabold text-brand-dark/70 mb-1.5 uppercase tracking-wider"
+              className="block text-[10px] font-bold text-[#69766c] mb-1.5 uppercase tracking-[0.08em]"
             >
               {preference === 'SPLIT' ? 'Preferred first delivery day' : 'Preferred delivery day'}
             </label>
@@ -102,9 +102,9 @@ export default function DeliveryChoice({ data, loading, error, retry, preference
               value={selected}
               onChange={event => onDate(event.target.value)}
               aria-describedby="delivery-date-help"
-              className="w-full sm:max-w-[300px] min-h-[48px] px-4 py-3 bg-[#FAF8F5] border border-brand-dark/15 rounded-xl text-base sm:text-sm font-semibold text-brand-dark focus:bg-white focus:border-brand-green outline-none transition-all"
+              className="w-full sm:max-w-[300px] min-h-[48px] px-4 py-3 bg-[#f9f8f2] border border-[#dce1d5] rounded-[6px] text-base sm:text-sm font-medium text-[#173f32] focus:bg-[#fffef9] focus:border-[#38704b] outline-none transition-all"
             />
-            <p id="delivery-date-help" className="mt-2 text-xs text-brand-dark/55 leading-relaxed">
+            <p id="delivery-date-help" className="mt-2 text-xs text-[#69766c] leading-relaxed">
               {minimum && `You can request ${deliveryDayLabel(minimum)} or later. `}
               Farmmerce will confirm your delivery date and time window before fulfilment. Separate deliveries are priced per trip.
             </p>
