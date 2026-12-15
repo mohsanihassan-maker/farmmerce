@@ -72,7 +72,6 @@ export default function Checkout({ previewData }: { previewData?:CheckoutPreview
         setLoading(true);setError('');
         let waitingForPayment=false;
         try {
-            if(formData.paymentMethod==='card' && (!(window as any).PaystackPop || !import.meta.env.VITE_PAYSTACK_PUBLIC_KEY))throw new Error('Card payment is currently unavailable. Choose pay on delivery or try again later.');
             let order=createdOrder;
             if(!order){
                 const response=await api.post('/orders',{items:items.map(item=>({productId:item.productId,quantity:item.quantity})),shippingAddress:`${formData.address}, ${formData.city}, ${formData.state}`,paymentMethod:formData.paymentMethod,deliveryDate:preferredDate,deliveryPreference,deliveryZoneId:selectedZone.id});
@@ -86,11 +85,21 @@ export default function Checkout({ previewData }: { previewData?:CheckoutPreview
                 const payData=await payRes.json();
                 if(!payRes.ok)throw new Error(payData.error||'Your order was saved, but payment could not start. Retry payment or review My orders.');
                 const savedOrder=order;
-                const handler=(window as any).PaystackPop.setup({key:import.meta.env.VITE_PAYSTACK_PUBLIC_KEY,email:user.email,amount:Math.round(Number(order.totalAmount)*100),ref:payData.reference,
-                    callback:async(payment:any)=>{try{const verifyRes=await api.post('/payments/verify',{reference:payment.reference,orderId:savedOrder.id});const body=await verifyRes.json();if(!verifyRes.ok)throw new Error(body.error||'Payment could not be confirmed. Review My orders before retrying.');clearCart();navigate('/orders');}catch(err){setError(err instanceof Error?err.message:'Payment could not be confirmed.');}finally{setLoading(false);}},
-                    onClose:()=>{setError('Your order is saved, but payment is unfinished. Retry payment or review My orders.');setLoading(false);}
-                });
-                handler.openIframe();waitingForPayment=true;return;
+                const publicKey=(import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || '').trim();
+                const canUsePopup=Boolean(publicKey && !publicKey.includes('your_real_public_key') && (window as any).PaystackPop);
+                if(canUsePopup){
+                    const handler=(window as any).PaystackPop.setup({key:publicKey,email:user.email,amount:Math.round(Number(order.totalAmount)*100),ref:payData.reference,
+                        callback:async(payment:any)=>{try{const verifyRes=await api.post('/payments/verify',{reference:payment.reference,orderId:savedOrder.id});const body=await verifyRes.json();if(!verifyRes.ok)throw new Error(body.error||'Payment could not be confirmed. Review My orders before retrying.');clearCart();navigate('/orders');}catch(err){setError(err instanceof Error?err.message:'Payment could not be confirmed.');}finally{setLoading(false);}},
+                        onClose:()=>{setError('Your order is saved, but payment is unfinished. Retry payment or review My orders.');setLoading(false);}
+                    });
+                    handler.openIframe();waitingForPayment=true;return;
+                }
+                if(payData.authorization_url){
+                    waitingForPayment=true;
+                    window.location.assign(payData.authorization_url);
+                    return;
+                }
+                throw new Error('Card payment could not be started. Retry payment or review My orders.');
             }
             clearCart();navigate('/orders');
         }catch(err){setError(err instanceof Error?err.message:'Your order could not be placed. Please retry.');}

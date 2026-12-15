@@ -1,26 +1,30 @@
 import DeliveryPlan from '../components/DeliveryPlan';
 import ProductImage from '../components/ProductImage';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { ShoppingBag, ChevronRight, Clock, MapPin, CreditCard, User, Star, X } from 'lucide-react';
+import { useCart } from '../context/CartContext';
+import { ShoppingBag, ChevronRight, Clock, MapPin, CreditCard, User, Star, X, CheckCircle2, AlertCircle } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { api } from '../api';
 
 export default function OrderHistory() {
     const { user } = useAuth();
+    const { clearCart } = useCart();
+    const [searchParams, setSearchParams] = useSearchParams();
     const [orders, setOrders] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [paymentNotice, setPaymentNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+    const [payingOrderId, setPayingOrderId] = useState<number | null>(null);
     const [reviewingItem, setReviewingItem] = useState<any>(null);
     const [rating, setRating] = useState(5);
     const [comment, setComment] = useState('');
     const [submitting, setSubmitting] = useState(false);
 
-    useEffect(() => {
+    const fetchOrders = useCallback(() => {
         if (!user) return;
-
         api.get(`/orders?buyerId=${user.id}`)
             .then((res) => res.json())
             .then((data) => {
@@ -32,6 +36,133 @@ export default function OrderHistory() {
                 setLoading(false);
             });
     }, [user]);
+
+    useEffect(() => {
+        fetchOrders();
+    }, [fetchOrders]);
+
+    const reference = searchParams.get('reference') || searchParams.get('trxref');
+    const orderIdParam = searchParams.get('orderId');
+
+    useEffect(() => {
+        if (!user || !reference) return;
+        let cancelled = false;
+        (async () => {
+            try {
+                const res = await api.post('/payments/verify', {
+                    reference,
+                    ...(orderIdParam ? { orderId: Number(orderIdParam) } : {})
+                });
+                const body = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(body.error || 'Payment could not be confirmed.');
+                }
+                if (!cancelled) {
+                    clearCart();
+                    setPaymentNotice({
+                        tone: 'success',
+                        text: `Payment confirmed for Order #${body.orderId || orderIdParam || ''}.`
+                    });
+                    setSearchParams({}, { replace: true });
+                    fetchOrders();
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    setPaymentNotice({
+                        tone: 'error',
+                        text: err instanceof Error ? err.message : 'Payment could not be confirmed.'
+                    });
+                    setSearchParams({}, { replace: true });
+                }
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [user, reference, orderIdParam, clearCart, setSearchParams, fetchOrders]);
+
+    const handleResumePayment = async (order: any) => {
+        if (!user) return;
+        setPayingOrderId(order.id);
+        setPaymentNotice(null);
+        let waitingForPayment = false;
+        try {
+            const payRes = await api.post('/payments/initialize', {
+                orderId: order.id,
+                email: user.email
+            });
+            const payData = await payRes.json().catch(() => ({}));
+            if (!payRes.ok) {
+                throw new Error(payData.error || 'Could not start payment for this order.');
+            }
+
+            const publicKey = (import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || '').trim();
+            const canUsePopup = Boolean(
+                publicKey && !publicKey.includes('your_real_public_key') && (window as any).PaystackPop
+            );
+
+            if (canUsePopup) {
+                const handler = (window as any).PaystackPop.setup({
+                    key: publicKey,
+                    email: user.email,
+                    amount: Math.round(Number(order.totalAmount) * 100),
+                    ref: payData.reference,
+                    callback: async (payment: any) => {
+                        try {
+                            const verifyRes = await api.post('/payments/verify', {
+                                reference: payment.reference,
+                                orderId: order.id
+                            });
+                            const body = await verifyRes.json().catch(() => ({}));
+                            if (!verifyRes.ok) {
+                                throw new Error(body.error || 'Payment could not be confirmed.');
+                            }
+                            clearCart();
+                            setPaymentNotice({
+                                tone: 'success',
+                                text: `Payment confirmed for Order #${order.id}.`
+                            });
+                            fetchOrders();
+                        } catch (err) {
+                            setPaymentNotice({
+                                tone: 'error',
+                                text: err instanceof Error ? err.message : 'Payment could not be confirmed.'
+                            });
+                        } finally {
+                            setPayingOrderId(null);
+                        }
+                    },
+                    onClose: () => {
+                        setPaymentNotice({
+                            tone: 'error',
+                            text: `Payment window closed before completing Order #${order.id}.`
+                        });
+                        setPayingOrderId(null);
+                    }
+                });
+                handler.openIframe();
+                waitingForPayment = true;
+                return;
+            }
+
+            if (payData.authorization_url) {
+                waitingForPayment = true;
+                window.location.assign(payData.authorization_url);
+                return;
+            }
+
+            throw new Error('Online payment could not be initialized. Please try again.');
+        } catch (err) {
+            setPaymentNotice({
+                tone: 'error',
+                text: err instanceof Error ? err.message : 'Could not start payment.'
+            });
+        } finally {
+            if (!waitingForPayment) {
+                setPayingOrderId(null);
+            }
+        }
+    };
 
     const handleReviewSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -102,6 +233,24 @@ export default function OrderHistory() {
                             <ChevronRight size={15} />
                         </Link>
                     </div>
+
+                    {paymentNotice && (
+                        <div
+                            role="status"
+                            className={`mb-6 rounded-2xl border px-5 py-4 flex items-center gap-3 text-sm font-semibold ${
+                                paymentNotice.tone === 'success'
+                                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                                    : 'bg-red-50 border-red-200 text-red-900'
+                            }`}
+                        >
+                            {paymentNotice.tone === 'success' ? (
+                                <CheckCircle2 size={18} className="shrink-0 text-emerald-700" />
+                            ) : (
+                                <AlertCircle size={18} className="shrink-0 text-red-700" />
+                            )}
+                            <span>{paymentNotice.text}</span>
+                        </div>
+                    )}
 
                     {loading ? (
                         <div className="text-center py-24 bg-white rounded-3xl border border-brand-dark/10 shadow-xs">
@@ -291,6 +440,19 @@ export default function OrderHistory() {
                                                         </p>
                                                     </div>
                                                 </div>
+                                                {order.status === 'PENDING' && order.paymentMethod === 'card' && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleResumePayment(order)}
+                                                        disabled={payingOrderId === order.id}
+                                                        className="w-full py-3 px-4 bg-brand-dark text-brand-light font-extrabold text-xs uppercase tracking-wider rounded-xl hover:bg-brand-green hover:text-white transition-all shadow-xs flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                                                    >
+                                                        <CreditCard size={14} />
+                                                        <span>
+                                                            {payingOrderId === order.id ? 'Starting payment…' : 'Complete Payment'}
+                                                        </span>
+                                                    </button>
+                                                )}
                                             </div>
                                         </div>
                                     </div>

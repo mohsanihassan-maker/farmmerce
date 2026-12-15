@@ -46,7 +46,13 @@ app.use(
         }
     })
 );
-app.use(express.json());
+app.use(
+    express.json({
+        verify: (req: any, _res, buf) => {
+            req.rawBody = buf;
+        }
+    })
+);
 
 const catalogueAccess: express.RequestHandler = (req, res, next) => {
     if (req.method === 'GET' || req.method === 'HEAD') return next();

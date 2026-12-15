@@ -7,12 +7,57 @@ import { AuthRequest } from '../middleware/authMiddleware';
 
 const router = express.Router();
 
-// Paystack Secret Key
-const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET;
+const getPaystackSecret = () => (process.env.PAYSTACK_SECRET || '').trim();
+
+export function isPaystackConfigured(secret: string): boolean {
+    return Boolean(secret) && !secret.includes('your_real_secret_key') && /^sk_(test|live)_/.test(secret);
+}
+
+export function verifyPaystackSignature(
+    rawPayload: Buffer | string,
+    signature: string | undefined,
+    secret: string
+): boolean {
+    if (!secret || !signature) return false;
+    const expectedHex = crypto.createHmac('sha512', secret).update(rawPayload).digest('hex');
+    const expectedBuf = Buffer.from(expectedHex, 'utf8');
+    const actualBuf = Buffer.from(signature.trim(), 'utf8');
+    if (expectedBuf.length !== actualBuf.length) return false;
+    return crypto.timingSafeEqual(expectedBuf, actualBuf);
+}
+
+async function confirmOrderPayment(orderId: number, paidAmountKobo: number) {
+    const order = await prisma.order.findUnique({ where: { id: orderId } });
+    if (!order) {
+        return { ok: false as const, reason: 'not_found' as const };
+    }
+    const expectedAmountKobo = Math.round(Number(order.totalAmount) * 100);
+    if (!Number.isFinite(paidAmountKobo) || paidAmountKobo < expectedAmountKobo) {
+        return { ok: false as const, reason: 'amount_mismatch' as const };
+    }
+    if (order.status === 'PENDING') {
+        await prisma.order.updateMany({
+            where: { id: orderId, status: 'PENDING' },
+            data: {
+                status: 'CONFIRMED',
+                paymentMethod: 'card'
+            }
+        });
+        return { ok: true as const, status: 'CONFIRMED', updated: true };
+    }
+    return { ok: true as const, status: order.status, updated: false };
+}
 
 // POST /api/payments/initialize
 router.post('/initialize', authenticateTraceToken, async (req: AuthRequest, res) => {
     try {
+        const secret = getPaystackSecret();
+        if (!isPaystackConfigured(secret)) {
+            return res.status(503).json({
+                error: 'Online card payment is not configured yet. Please choose Pay on Delivery or try again later.'
+            });
+        }
+
         const { orderId, email } = req.body;
         const id = Number(orderId);
         if (!Number.isSafeInteger(id) || id <= 0) {
@@ -28,6 +73,10 @@ router.post('/initialize', authenticateTraceToken, async (req: AuthRequest, res)
             return res.status(404).json({ error: 'Order not found' });
         }
 
+        if (order.status !== 'PENDING') {
+            return res.status(409).json({ error: 'This order has already been paid or processed.' });
+        }
+
         const payerEmail = email || order.buyer?.email;
         const amountInKobo = Math.round(Number(order.totalAmount) * 100);
 
@@ -35,18 +84,19 @@ router.post('/initialize', authenticateTraceToken, async (req: AuthRequest, res)
             return res.status(400).json({ error: 'Invalid payment details for order' });
         }
 
+        const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
         const response = await axios.post(
             'https://api.paystack.co/transaction/initialize',
             {
                 email: payerEmail,
                 amount: amountInKobo,
-                callback_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/orders`,
+                callback_url: `${frontendUrl}/orders?orderId=${order.id}`,
                 metadata: {
                     orderId: order.id,
                     custom_fields: [
                         {
-                            display_name: "Order ID",
-                            variable_name: "order_id",
+                            display_name: 'Order ID',
+                            variable_name: 'order_id',
                             value: order.id
                         }
                     ]
@@ -54,7 +104,7 @@ router.post('/initialize', authenticateTraceToken, async (req: AuthRequest, res)
             },
             {
                 headers: {
-                    Authorization: `Bearer ${PAYSTACK_SECRET}`,
+                    Authorization: `Bearer ${secret}`,
                     'Content-Type': 'application/json'
                 }
             }
@@ -70,47 +120,65 @@ router.post('/initialize', authenticateTraceToken, async (req: AuthRequest, res)
 // POST /api/payments/verify
 router.post('/verify', authenticateTraceToken, async (req: AuthRequest, res) => {
     try {
-        const { reference, orderId } = req.body;
-        const id = Number(orderId);
+        const secret = getPaystackSecret();
+        if (!isPaystackConfigured(secret)) {
+            return res.status(503).json({
+                error: 'Online card payment is not configured yet. Please choose Pay on Delivery or try again later.'
+            });
+        }
 
-        if (!reference || !Number.isSafeInteger(id) || id <= 0) {
+        const { reference, orderId } = req.body;
+        if (typeof reference !== 'string' || !reference.trim()) {
             return res.status(400).json({ error: 'Missing verification details' });
         }
 
-        const order = await prisma.order.findUnique({ where: { id } });
-        if (!order || (req.user?.role !== 'ADMIN' && order.buyerId !== req.user?.userId)) {
-            return res.status(404).json({ error: 'Order not found' });
+        let explicitOrderId: number | null = null;
+        if (orderId !== undefined && orderId !== null && orderId !== '') {
+            explicitOrderId = Number(orderId);
+            if (!Number.isSafeInteger(explicitOrderId) || explicitOrderId <= 0) {
+                return res.status(400).json({ error: 'Invalid orderId' });
+            }
         }
 
         const response = await axios.get(
-            `https://api.paystack.co/transaction/verify/${encodeURIComponent(String(reference))}`,
+            `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference.trim())}`,
             {
                 headers: {
-                    Authorization: `Bearer ${PAYSTACK_SECRET}`
+                    Authorization: `Bearer ${secret}`
                 }
             }
         );
 
         const txData = response.data?.data;
-        const expectedAmountKobo = Math.round(Number(order.totalAmount) * 100);
         const metaOrderId = Number(txData?.metadata?.orderId);
+        const resolvedOrderId = explicitOrderId ?? (Number.isSafeInteger(metaOrderId) && metaOrderId > 0 ? metaOrderId : null);
+
+        if (!resolvedOrderId) {
+            return res.status(400).json({ error: 'Order reference missing from payment transaction' });
+        }
+
+        const order = await prisma.order.findUnique({ where: { id: resolvedOrderId } });
+        if (!order || (req.user?.role !== 'ADMIN' && order.buyerId !== req.user?.userId)) {
+            return res.status(404).json({ error: 'Order not found' });
+        }
 
         if (
-            txData?.status === 'success' &&
-            txData?.amount >= expectedAmountKobo &&
-            (!Number.isSafeInteger(metaOrderId) || metaOrderId === order.id)
+            txData?.status !== 'success' ||
+            (Number.isSafeInteger(metaOrderId) && metaOrderId !== order.id)
         ) {
-            await prisma.order.update({
-                where: { id: order.id },
-                data: {
-                    status: 'CONFIRMED',
-                    paymentMethod: 'card'
-                }
-            });
-            res.json({ message: 'Payment verified and order updated' });
-        } else {
-            res.status(400).json({ error: 'Payment verification failed or amount mismatch', details: txData });
+            return res.status(400).json({ error: 'Payment verification failed or order mismatch', details: txData });
         }
+
+        const confirmation = await confirmOrderPayment(order.id, Number(txData?.amount || 0));
+        if (!confirmation.ok) {
+            return res.status(400).json({ error: 'Payment verification failed or amount mismatch', details: txData });
+        }
+
+        res.json({
+            message: 'Payment verified and order updated',
+            orderId: order.id,
+            status: confirmation.status
+        });
     } catch (error: any) {
         console.error('Payment Verify Error:', error.response?.data || error.message);
         res.status(500).json({ error: 'Failed to verify payment', details: error.response?.data });
@@ -120,28 +188,22 @@ router.post('/verify', authenticateTraceToken, async (req: AuthRequest, res) => 
 // Webhook for Paystack - Authenticated via HMAC signature, not user JWT
 router.post('/webhook', async (req, res) => {
     try {
-        const secret = PAYSTACK_SECRET || '';
-        const hash = crypto.createHmac('sha512', secret).update(JSON.stringify(req.body)).digest('hex');
-        
-        if (secret && hash === req.headers['x-paystack-signature']) {
+        const secret = getPaystackSecret();
+        const rawPayload: Buffer | string = (req as any).rawBody || JSON.stringify(req.body);
+        const signature = req.headers['x-paystack-signature'] as string | undefined;
+
+        if (verifyPaystackSignature(rawPayload, signature, secret)) {
             const event = req.body;
             console.log(`[PAYSTACK WEBHOOK] Received event: ${event.event}`);
 
             if (event.event === 'charge.success') {
                 const orderId = Number(event.data?.metadata?.orderId);
-                const { reference, amount } = event.data || {};
+                const reference = event.data?.reference;
+                const amount = Number(event.data?.amount || 0);
 
                 if (Number.isSafeInteger(orderId) && orderId > 0) {
-                    const order = await prisma.order.findUnique({ where: { id: orderId } });
-                    const expectedKobo = order ? Math.round(Number(order.totalAmount) * 100) : 0;
-                    if (order && amount >= expectedKobo) {
-                        await prisma.order.update({
-                            where: { id: orderId },
-                            data: {
-                                status: 'CONFIRMED',
-                                paymentMethod: 'card'
-                            }
-                        });
+                    const result = await confirmOrderPayment(orderId, amount);
+                    if (result.ok && result.updated) {
                         console.log(`[PAYSTACK WEBHOOK] Order #${orderId} marked as CONFIRMED (Ref: ${reference})`);
                     }
                 }
@@ -152,7 +214,7 @@ router.post('/webhook', async (req, res) => {
     } catch (error: any) {
         console.error('[PAYSTACK WEBHOOK] Error processing webhook:', error.message);
     }
-    
+
     // Always return 200 to Paystack
     res.sendStatus(200);
 });
