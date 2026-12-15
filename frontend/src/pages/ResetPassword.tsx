@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Lock, ArrowRight, Eye, EyeOff, CheckCircle, Leaf } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { supabase } from '../supabase';
+import { API_URL } from '../config';
 import Logo from '../components/Logo';
 
 export default function ResetPassword() {
@@ -81,7 +82,7 @@ export default function ResetPassword() {
 
         try {
             if (token) {
-                const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/reset-password/${token}`, {
+                const response = await fetch(`${API_URL}/auth/reset-password/${token}`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
