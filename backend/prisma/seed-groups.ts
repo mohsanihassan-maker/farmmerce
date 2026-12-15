@@ -23,7 +23,7 @@ async function main() {
             originalPrice: 3500,
             minParticipants: 5,
             productId: tomato.id,
-            imageUrl: "https://images.unsplash.com/photo-1595855709915-0b043928a491?w=800"
+            imageUrl: "https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=800&q=80"
         },
         {
             title: "50 Fresh Farm Eggs",

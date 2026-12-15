@@ -121,7 +121,7 @@ const FALLBACK_RECIPES = [
         title: 'Yam and Egg Sauce',
         description: 'Boiled yam with scrambled egg sauce.',
         instructions: 'Boil yam until soft. Fry eggs with tomatoes and peppers.',
-        imageUrl: 'https://images.unsplash.com/photo-1593106578502-27f50a41dcf2?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=60',
+        imageUrl: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=800&q=80',
         servings: 4,
         mealType: 'BREAKFAST',
         ingredients: [
