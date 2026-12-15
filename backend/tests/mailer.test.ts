@@ -83,6 +83,8 @@ test('sendOrderConfirmationEmail and sendOrderStatusEmail call Resend cleanly an
             deliveryFee: 2500,
             deliveryZoneName: 'Lagos Mainland',
             deliveryDate: '2026-12-20',
+            deliveryPreference: 'SPLIT',
+            deliveryTrips: 2,
             shippingAddress: '12 Palm Ave, Ikeja',
             paymentMethod: 'card',
             items: [{ name: 'Ofada Rice "5kg"', quantity: 1, price: 15000 }]
@@ -100,6 +102,9 @@ test('sendOrderConfirmationEmail and sendOrderStatusEmail call Resend cleanly an
         assert.equal(confirmPayload.from, 'Farmmerce <orders@farmmerce.com>');
         assert.deepEqual(confirmPayload.to, ['ada@example.com']);
         assert.match(confirmPayload.subject, /#ORDER-0042/);
+        assert.match(confirmPayload.html, /#013f31/);
+        assert.match(confirmPayload.html, /Fulfilled &amp; quality-checked by Farmmerce/);
+        assert.match(confirmPayload.html, /Separate deliveries allowed \(2 trips\)/);
         assert.match(confirmPayload.html, /Ada &lt;Buyer&gt;/);
         assert.match(confirmPayload.html, /Ofada Rice &quot;5kg&quot;/);
         assert.match(confirmPayload.html, /17,500/);
@@ -117,6 +122,7 @@ test('sendOrderConfirmationEmail and sendOrderStatusEmail call Resend cleanly an
         const statusPayload = JSON.parse(String(captured[1].init?.body));
         assert.match(statusPayload.subject, /#ORDER-0042/);
         assert.match(statusPayload.html, /Out for Delivery/);
+        assert.match(statusPayload.html, /Confirmed/);
         assert.match(statusPayload.html, /Driver &lt;Ali&gt; dispatched/);
 
         // HTTP 500 from Resend fails non-fatally (sent: false, never throws)

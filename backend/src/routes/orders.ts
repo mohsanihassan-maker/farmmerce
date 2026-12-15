@@ -77,6 +77,8 @@ router.post('/', async (req: AuthRequest, res) => {
                 deliveryFee: Number(order.deliveryFee ?? 0),
                 deliveryZoneName: order.deliveryZoneName,
                 deliveryDate: order.deliveryDate,
+                deliveryPreference: order.deliveryPreference,
+                deliveryTrips: order.deliveryTrips,
                 shippingAddress: order.shippingAddress,
                 paymentMethod: order.paymentMethod,
                 items: order.items.map(item => ({

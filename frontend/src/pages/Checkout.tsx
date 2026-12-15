@@ -63,6 +63,10 @@ export default function Checkout({ previewData }: { previewData?:CheckoutPreview
     const deliveryFee=selectedZone ? (freeUnlocked ? 0 : Math.round(selectedZone.fee * trips)) : null;
     const grandTotal=cartTotal + (deliveryFee ?? 0);
     const amountToFree=freeThreshold !== null && !freeUnlocked ? Math.max(0, freeThreshold - cartTotal) : null;
+    const freeProgressPct=freeThreshold && freeThreshold > 0 ? Math.min(100, Math.round((cartTotal / freeThreshold) * 100)) : 0;
+    const addressStepDone=Boolean(selectedZone && formData.address.trim() && formData.city.trim() && formData.state.trim());
+    const planStepDone=Boolean(preferredDate && availability.data && !availability.error);
+    const paymentStepDone=Boolean(formData.paymentMethod);
     const handlePlaceOrder = async (e: React.FormEvent) => {
         e.preventDefault();
         if(preview)return;
@@ -147,15 +151,24 @@ export default function Checkout({ previewData }: { previewData?:CheckoutPreview
         </ul>
     );
 
-    const sectionHeader=(Icon:typeof MapPin,iconBg:string,title:string,subtitle:string)=>(
+    const sectionHeader=(step:string,Icon:typeof MapPin,iconBg:string,title:string,subtitle:string)=>(
         <div className="flex items-center gap-3 mb-5 sm:mb-6 pb-4 border-b border-brand-dark/[0.08]">
             <div className={`w-10 h-10 shrink-0 ${iconBg} rounded-xl text-brand-dark flex items-center justify-center border border-brand-dark/10`}><Icon size={20}/></div>
-            <div className="min-w-0">
-                <h2 className="text-lg sm:text-xl font-extrabold text-brand-dark">{title}</h2>
-                <p className="text-xs text-brand-dark/55">{subtitle}</p>
+            <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand-dark/[0.06] text-brand-dark/70">{step}</span>
+                    <h2 className="text-lg sm:text-xl font-extrabold text-brand-dark truncate">{title}</h2>
+                </div>
+                <p className="text-xs text-brand-dark/55 mt-0.5">{subtitle}</p>
             </div>
         </div>
     );
+
+    const checkoutSteps=[
+        {num:'1',label:'Delivery Area',done:addressStepDone},
+        {num:'2',label:'Delivery Plan',done:planStepDone},
+        {num:'3',label:'Payment',done:paymentStepDone},
+    ];
 
     const paymentOptions=[
         {value:'card',title:'Card / Bank Transfer',text:'Pay for your items via Paystack',icon:CreditCard},
@@ -167,8 +180,8 @@ export default function Checkout({ previewData }: { previewData?:CheckoutPreview
             <Navbar />
             {preview && <div className="checkout-preview-note">Checkout design preview · Sample items · Placing an order is disabled</div>}
             <main className="brand-commerce-main flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-16">
-                {/* Page Header */}
-                <div className="mb-5 sm:mb-8">
+                {/* Page Header & Progress */}
+                <div className="mb-6 sm:mb-8">
                     <button
                         type="button"
                         onClick={() => navigate('/cart')}
@@ -177,7 +190,34 @@ export default function Checkout({ previewData }: { previewData?:CheckoutPreview
                         <ArrowLeft size={14} />
                         <span>Back to Basket</span>
                     </button>
-                    <h1 className="text-3xl sm:text-4xl font-extrabold text-brand-dark tracking-tight">Checkout</h1>
+                    <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mt-1">
+                        <div>
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-dark/[0.06] border border-brand-dark/10 text-[11px] font-extrabold uppercase tracking-wider text-brand-green">
+                                <ShieldCheck size={12} />
+                                <span>Secure Checkout · Fulfilled by Farmmerce</span>
+                            </span>
+                            <h1 className="text-3xl sm:text-4xl font-extrabold text-brand-dark tracking-tight mt-2">Checkout</h1>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 sm:gap-2.5 w-full md:w-auto">
+                            {checkoutSteps.map(step=>(
+                                <div
+                                    key={step.num}
+                                    className={`flex items-center gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl border text-xs font-bold transition-colors min-w-0 ${
+                                        step.done
+                                            ? 'bg-white border-brand-green/40 text-brand-dark shadow-2xs'
+                                            : 'bg-white/60 border-brand-dark/10 text-brand-dark/55'
+                                    }`}
+                                >
+                                    <span className={`w-5 h-5 rounded-full shrink-0 flex items-center justify-center text-[10px] font-extrabold ${
+                                        step.done ? 'bg-brand-dark text-brand-light' : 'bg-brand-dark/10 text-brand-dark/60'
+                                    }`}>
+                                        {step.done ? '✓' : step.num}
+                                    </span>
+                                    <span className="truncate">{step.label}</span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
                 </div>
 
                 {/* Mobile: collapsible order summary */}
@@ -204,11 +244,19 @@ export default function Checkout({ previewData }: { previewData?:CheckoutPreview
                                 <div className="flex justify-between text-brand-dark/65"><span>Subtotal</span><span className="font-bold text-brand-dark">{naira(cartTotal)}</span></div>
                                 <div className="flex justify-between text-brand-dark/65"><span>Delivery</span><span className={`font-bold ${!selectedZone?'text-brand-dark/55':'text-brand-green'}`}>{deliveryLabel}</span></div>
                                 {freeThreshold !== null && (
-                                    <p className="text-xs font-semibold text-brand-green bg-brand-light/25 border border-brand-dark/10 rounded-lg px-3 py-2">
-                                        {freeUnlocked
-                                            ? `Free delivery unlocked (orders ${naira(freeThreshold)}+)`
-                                            : `Add ${naira(amountToFree!)} more for free delivery`}
-                                    </p>
+                                    <div className="text-xs font-semibold text-brand-green bg-brand-light/25 border border-brand-dark/10 rounded-xl px-3 py-2.5 space-y-1.5">
+                                        <p>
+                                            {freeUnlocked
+                                                ? `Free delivery unlocked (orders ${naira(freeThreshold)}+)`
+                                                : `Add ${naira(amountToFree!)} more for free delivery`}
+                                        </p>
+                                        <div className="h-1.5 w-full rounded-full bg-brand-dark/10 overflow-hidden">
+                                            <div
+                                                className="h-full rounded-full bg-brand-green transition-all duration-300"
+                                                style={{ width: `${freeProgressPct}%` }}
+                                            />
+                                        </div>
+                                    </div>
                                 )}
                                 <div className="flex justify-between items-baseline pt-2 border-t border-brand-dark/[0.08] font-extrabold text-brand-dark">
                                     <span>{selectedZone?'Total':'Items total'}</span>
@@ -227,7 +275,7 @@ export default function Checkout({ previewData }: { previewData?:CheckoutPreview
                         <form id="checkout-form" onSubmit={handlePlaceOrder} className="space-y-5 sm:space-y-6"><fieldset disabled={loading || !!createdOrder} className="space-y-5 sm:space-y-6 min-w-0">
                             {/* Shipping Address */}
                             <div className={cardClass}>
-                                {sectionHeader(MapPin,'bg-brand-light/50','Delivery Address','Where should we dispatch your harvest order?')}
+                                {sectionHeader('01',MapPin,'bg-brand-light/50','Delivery Address','Where should we dispatch your harvest order?')}
                                 <div className="space-y-4 sm:space-y-5">
                                     <div>
                                         <label htmlFor="checkout-zone" className={labelClass}>Delivery Zone</label>
@@ -280,7 +328,7 @@ export default function Checkout({ previewData }: { previewData?:CheckoutPreview
 
                             {/* Payment Method */}
                             <div className={cardClass}>
-                                {sectionHeader(CreditCard,'bg-brand-yellow/40','Payment Method','Choose how you would like to settle your order')}
+                                {sectionHeader('03',CreditCard,'bg-brand-yellow/40','Payment Method','Choose how you would like to settle your order')}
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                                     {paymentOptions.map(({value,title,text,icon:Icon})=>{
                                         const selected=formData.paymentMethod===value;
@@ -324,10 +372,18 @@ export default function Checkout({ previewData }: { previewData?:CheckoutPreview
                                 <div className="flex justify-between text-white/70"><span>Subtotal</span><span className="font-bold text-white">{naira(cartTotal)}</span></div>
                                 <div className="flex justify-between text-white/70"><span>Delivery</span><span className={`font-bold ${!selectedZone?'text-white/60':'text-brand-light'}`}>{deliveryLabel}</span></div>
                                 {freeThreshold !== null && (
-                                    <div className="text-xs font-semibold text-brand-light bg-white/10 border border-white/15 rounded-lg px-3 py-2">
-                                        {freeUnlocked
-                                            ? `Free delivery unlocked (orders ${naira(freeThreshold)}+)`
-                                            : `Add ${naira(amountToFree!)} more for free delivery`}
+                                    <div className="text-xs font-semibold text-brand-light bg-white/10 border border-white/15 rounded-xl px-3 py-2.5 space-y-1.5">
+                                        <p>
+                                            {freeUnlocked
+                                                ? `Free delivery unlocked (orders ${naira(freeThreshold)}+)`
+                                                : `Add ${naira(amountToFree!)} more for free delivery`}
+                                        </p>
+                                        <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
+                                            <div
+                                                className="h-full rounded-full bg-brand-light transition-all duration-300"
+                                                style={{ width: `${freeProgressPct}%` }}
+                                            />
+                                        </div>
                                     </div>
                                 )}
                                 <div className="flex justify-between items-baseline text-2xl font-extrabold text-brand-light border-t border-white/15 pt-4 mt-2">

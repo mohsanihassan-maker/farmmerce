@@ -62,6 +62,8 @@ async function confirmOrderPayment(orderId: number, paidAmountKobo: number) {
                         deliveryFee: Number(fullOrder.deliveryFee ?? 0),
                         deliveryZoneName: fullOrder.deliveryZoneName,
                         deliveryDate: fullOrder.deliveryDate,
+                        deliveryPreference: fullOrder.deliveryPreference,
+                        deliveryTrips: fullOrder.deliveryTrips,
                         shippingAddress: fullOrder.shippingAddress,
                         paymentMethod: 'card',
                         items: fullOrder.items.map(item => ({
