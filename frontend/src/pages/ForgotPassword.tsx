@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Mail, ArrowRight, ArrowLeft, CheckCircle, Leaf } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { supabase } from '../supabase';
+import { API_URL } from '../config';
 import Logo from '../components/Logo';
 
 export default function ForgotPassword() {
@@ -16,11 +17,26 @@ export default function ForgotPassword() {
         setError('');
         setLoading(true);
         try {
-            const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-                redirectTo: `${window.location.origin}/reset-password`,
+            const trimmedEmail = email.trim();
+            const response = await fetch(`${API_URL}/auth/forgot-password`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: trimmedEmail })
             });
-            if (resetError) throw resetError;
-            setSuccess(true);
+            if (response.ok) {
+                setSuccess(true);
+                return;
+            }
+            if (response.status === 503) {
+                const { error: resetError } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+                    redirectTo: `${window.location.origin}/reset-password`,
+                });
+                if (resetError) throw resetError;
+                setSuccess(true);
+                return;
+            }
+            const errBody = await response.json().catch(() => ({}));
+            throw new Error(errBody.error || 'Failed to request password reset');
         } catch (err: any) {
             setError(err.message || 'Failed to request password reset');
         } finally {

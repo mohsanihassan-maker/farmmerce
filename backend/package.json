@@ -15,7 +15,8 @@
         "test:deliveries": "node --test -r ts-node/register tests/deliveries.test.ts",
         "test:meal-planner": "node --test -r ts-node/register tests/mealPlanner.test.ts",
         "test:admin": "node --test -r ts-node/register tests/admin.test.ts",
-        "test:payments": "node --test -r ts-node/register tests/payments.test.ts"
+        "test:payments": "node --test -r ts-node/register tests/payments.test.ts",
+        "test:mailer": "node --test -r ts-node/register tests/mailer.test.ts"
     },
     "keywords": [],
     "author": "",

@@ -223,38 +223,44 @@ router.post('/login', async (req, res) => {
     }
 });
 
-import { sendResetPasswordEmail } from '../utils/mailer';
+import { isEmailConfigured, sendResetPasswordEmail } from '../utils/mailer';
 
 // Forgot Password
 router.post('/forgot-password', async (req, res) => {
     try {
-        const { email } = req.body;
-        const user = await prisma.user.findUnique({ where: { email } });
-
-        if (!user) {
-            return res.status(404).json({ error: 'User with this email not found' });
+        const normalizedEmail = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+        if (!normalizedEmail) {
+            return res.status(400).json({ error: 'Email address is required' });
         }
 
-        const resetToken = crypto.randomBytes(32).toString('hex');
-        const resetTokenExpiry = new Date(Date.now() + 3600000); // 1 hour
+        if (process.env.NODE_ENV === 'production' && !isEmailConfigured()) {
+            return res.status(503).json({ error: 'Transactional email is not configured yet.' });
+        }
 
-        await prisma.user.update({
-            where: { email },
-            data: { resetToken, resetTokenExpiry }
+        const user = await prisma.user.findFirst({
+            where: { email: { equals: normalizedEmail, mode: 'insensitive' } }
         });
 
-        // Send real email
-        try {
-            await sendResetPasswordEmail(email, resetToken);
-            res.json({
-                message: 'Password reset link sent to your email.'
+        if (user) {
+            const resetToken = crypto.randomBytes(32).toString('hex');
+            const resetTokenExpiry = new Date(Date.now() + 3600000); // 1 hour
+
+            await prisma.user.update({
+                where: { id: user.id },
+                data: { resetToken, resetTokenExpiry }
             });
-        } catch (emailError) {
-            console.error('Email sending failed:', emailError);
-            // Even if email fails, we've updated the token, but we should inform the user
-            res.status(500).json({ error: 'Failed to send reset email. Please try again later.' });
+
+            try {
+                await sendResetPasswordEmail(user.email, resetToken);
+            } catch (emailError) {
+                console.error('Email sending failed:', emailError);
+                return res.status(500).json({ error: 'Failed to send reset email. Please try again later.' });
+            }
         }
 
+        res.json({
+            message: 'If an account matches that email, a password reset link has been sent.'
+        });
     } catch (error) {
         console.error(error);
         res.status(500).json({ error: 'Failed to process forgot-password' });

@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import axios from 'axios';
 import { authenticateTraceToken } from '../middleware/traceAuth';
 import { AuthRequest } from '../middleware/authMiddleware';
+import { sendOrderConfirmationEmail } from '../utils/mailer';
 
 const router = express.Router();
 
@@ -36,13 +37,44 @@ async function confirmOrderPayment(orderId: number, paidAmountKobo: number) {
         return { ok: false as const, reason: 'amount_mismatch' as const };
     }
     if (order.status === 'PENDING') {
-        await prisma.order.updateMany({
+        const updateResult = await prisma.order.updateMany({
             where: { id: orderId, status: 'PENDING' },
             data: {
                 status: 'CONFIRMED',
                 paymentMethod: 'card'
             }
         });
+        if (updateResult.count === 1) {
+            try {
+                const fullOrder = await prisma.order.findUnique({
+                    where: { id: orderId },
+                    include: {
+                        buyer: { select: { name: true, email: true } },
+                        items: { include: { product: { select: { name: true } } } }
+                    }
+                });
+                if (fullOrder?.buyer?.email) {
+                    await sendOrderConfirmationEmail({
+                        orderId: fullOrder.id,
+                        buyerName: fullOrder.buyer.name,
+                        buyerEmail: fullOrder.buyer.email,
+                        totalAmount: Number(fullOrder.totalAmount),
+                        deliveryFee: Number(fullOrder.deliveryFee ?? 0),
+                        deliveryZoneName: fullOrder.deliveryZoneName,
+                        deliveryDate: fullOrder.deliveryDate,
+                        shippingAddress: fullOrder.shippingAddress,
+                        paymentMethod: 'card',
+                        items: fullOrder.items.map(item => ({
+                            name: item.product?.name || 'Farmmerce Item',
+                            quantity: item.quantity,
+                            price: Number(item.price)
+                        }))
+                    });
+                }
+            } catch (emailErr: any) {
+                console.warn('[EMAIL] Failed sending card receipt:', emailErr?.message || emailErr);
+            }
+        }
         return { ok: true as const, status: 'CONFIRMED', updated: true };
     }
     return { ok: true as const, status: order.status, updated: false };
