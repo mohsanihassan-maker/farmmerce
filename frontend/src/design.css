@@ -641,8 +641,9 @@ button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href], sum
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
   display: block;
-  transform: scale(1.03);
+  transform: scale(1.02);
 }
 .brand-splash-media-glow {
   position: absolute;

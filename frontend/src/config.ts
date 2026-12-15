@@ -40,7 +40,7 @@ export const SPLASH_ANNOUNCEMENT = {
   ctaLink: splashCtaLinkRaw || '/market',
   image: disabledValues.has(splashImageRaw.toLowerCase())
     ? ''
-    : splashImageRaw || '/harvest_feast_bundle_1775397672304.png',
+    : splashImageRaw || '/splash-farmer.jpg',
   sticker: disabledValues.has(splashStickerRaw.toLowerCase())
     ? ''
     : splashStickerRaw || 'Harvest season!',

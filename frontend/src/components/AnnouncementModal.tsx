@@ -74,7 +74,7 @@ export default function AnnouncementModal() {
               <div className="brand-splash-media">
                 <img
                   src={SPLASH_ANNOUNCEMENT.image}
-                  alt="Fresh farm harvest basket from Farmmerce"
+                  alt="Smiling farmer harvesting fresh ripe tomatoes for Farmmerce"
                 />
                 <div className="brand-splash-media-glow" aria-hidden="true" />
 
