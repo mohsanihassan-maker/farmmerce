@@ -17,7 +17,7 @@ export default function ComingSoon() {
               Farmmerce
             </span>
             <span className="block text-[11px] font-semibold uppercase tracking-widest text-brand-dark/55 mt-0.5">
-              Jos · Kano · Osun → Lagos
+              Direct Farm-to-Kitchen
             </span>
           </div>
         </div>
@@ -34,11 +34,11 @@ export default function ComingSoon() {
             Direct Farm-to-Kitchen Cold-Chain
           </p>
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-brand-dark leading-[1.1] mb-5">
-            Fresh from Jos, Kano &amp; Osun. Launching soon in Lagos.
+            Farm-fresh produce. Launching soon.
           </h1>
           <p className="text-base sm:text-lg text-brand-dark/70 leading-relaxed mb-8 max-w-2xl">
-            We are putting the finishing touches on our Lagos storefront for commercial kitchens,
-            Friday corporate office drops, and Saturday estate boxes — weighed on digital scales,
+            We are putting the finishing touches on our storefront for commercial kitchens,
+            corporate office drops, and household boxes — weighed on digital scales,
             packed in reusable crates, and delivered chilled at 4°C.
           </p>
 
@@ -48,7 +48,7 @@ export default function ComingSoon() {
               <div>
                 <p className="font-bold text-brand-dark">5:30 AM Kitchens &amp; Curated Boxes</p>
                 <p className="text-brand-dark/65 text-xs mt-0.5">
-                  Serving VI, Ikoyi, Lekki Phase 1, Oniru &amp; Ikeja GRA
+                  Scheduled chilled drops for restaurants, offices, and households
                 </p>
               </div>
             </div>
@@ -87,7 +87,7 @@ export default function ComingSoon() {
       {/* Footer */}
       <footer className="max-w-5xl w-full mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-brand-dark/50">
         <span>Farmmerce — Direct Multi-Corridor Produce &amp; Cold-Chain Distribution</span>
-        <span>Lagos, Nigeria · +234 706 873 5621</span>
+        <span>+234 706 873 5621</span>
       </footer>
     </div>
   );
