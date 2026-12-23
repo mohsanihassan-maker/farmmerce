@@ -15,6 +15,7 @@ import Checkout from './pages/Checkout';
 import OrderHistory from './pages/OrderHistory';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
+import ComingSoon from './pages/ComingSoon';
 
 import ProtectedRoute from './components/ProtectedRoute';
 import AnnouncementModal from './components/AnnouncementModal';
@@ -24,7 +25,37 @@ import { AlertCircle, Terminal, ArrowLeft } from 'lucide-react';
 const CheckoutPreview = import.meta.env.DEV ? lazy(() => import('./pages/CheckoutPreview')) : null;
 const WorkspacePreview = import.meta.env.DEV ? lazy(() => import('./pages/WorkspacePreview')) : null;
 
+const PREVIEW_STORAGE_KEY = 'farmmerce_preview_unlocked';
+const PREVIEW_SECRET = 'farmmerce2026';
+
+function isComingSoonLocked(): boolean {
+  if (import.meta.env.VITE_COMING_SOON !== 'true') return false;
+  if (typeof window === 'undefined') return true;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const preview = params.get('preview');
+    if (preview === PREVIEW_SECRET) {
+      window.localStorage.setItem(PREVIEW_STORAGE_KEY, '1');
+      params.delete('preview');
+      const nextSearch = params.toString();
+      const nextUrl = window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + window.location.hash;
+      window.history.replaceState({}, '', nextUrl);
+      return false;
+    }
+    if (preview === 'off') {
+      window.localStorage.removeItem(PREVIEW_STORAGE_KEY);
+      return true;
+    }
+    return window.localStorage.getItem(PREVIEW_STORAGE_KEY) !== '1';
+  } catch {
+    return true;
+  }
+}
+
 function App() {
+  if (isComingSoonLocked()) {
+    return <ComingSoon />;
+  }
   if (!isSupabaseConfigured) {
     return (
       <div className="min-h-screen bg-brand-dark flex items-center justify-center p-4">
