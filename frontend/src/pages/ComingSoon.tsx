@@ -1,4 +1,4 @@
-import { Sprout, MessageCircle, Mail, ShieldCheck, Truck } from 'lucide-react';
+import { Sprout, MessageCircle, ShieldCheck, Truck } from 'lucide-react';
 
 export default function ComingSoon() {
   const whatsappUrl =
@@ -71,14 +71,7 @@ export default function ComingSoon() {
               className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-brand-dark text-brand-light font-bold text-sm hover:opacity-95 transition-opacity"
             >
               <MessageCircle className="w-4 h-4" />
-              Chat on WhatsApp for Early Access
-            </a>
-            <a
-              href="mailto:mohsani.hassan@gmail.com?subject=Farmmerce%20Early%20Access"
-              className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-[#FAF8F5] border border-brand-dark/15 text-brand-dark font-semibold text-sm hover:bg-brand-dark/5 transition-colors"
-            >
-              <Mail className="w-4 h-4" />
-              mohsani.hassan@gmail.com
+              Request Early Access
             </a>
           </div>
         </div>
@@ -86,8 +79,8 @@ export default function ComingSoon() {
 
       {/* Footer */}
       <footer className="max-w-5xl w-full mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-brand-dark/50">
-        <span>Farmmerce — Direct Multi-Corridor Produce &amp; Cold-Chain Distribution</span>
-        <span>+234 706 873 5621</span>
+        <span>Farmmerce — Direct Farm-to-Kitchen Produce &amp; Cold-Chain Distribution</span>
+        <span>farmmerce.ng</span>
       </footer>
     </div>
   );
