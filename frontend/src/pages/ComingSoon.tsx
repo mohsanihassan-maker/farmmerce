@@ -3,7 +3,7 @@ import Logo from '../components/Logo';
 
 export default function ComingSoon() {
   const whatsappUrl =
-    'https://wa.me/2347068735621?text=Hello%20Farmmerce%2C%20I%20would%20like%20early%20access%20for%20our%20kitchen%20or%20household%20box.';
+    'https://wa.me/2347012242552?text=Hello%20Farmmerce%2C%20I%20would%20like%20early%20access%20for%20our%20kitchen%20or%20household%20box.';
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#193f32] flex flex-col justify-between">
